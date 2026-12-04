@@ -30,8 +30,14 @@ def test_both_contracts_are_approved_at_the_versions_this_change_builds():
         first_line = path.read_text(encoding="utf-8").splitlines()[0]
         assert f"{version} approved by John (Nov 18, 2026)" in first_line, path.name
     assert "0.2.1 approved by John (Nov 18, 2026)" in STREAM.read_text(encoding="utf-8")
+    assert "0.2.2 approved by John (Dec 4, 2026)" in STREAM.read_text(encoding="utf-8")
     assert _load(STREAM)["version"] == "0.2.2"
     assert _load(TABLE)["version"] == "0.1.0"
+
+
+def test_the_stream_contract_links_the_checkpoint_decision():
+    adrs = {p["property"]: p["value"] for p in _load(STREAM)["customProperties"]}["adr"]
+    assert "../platform/adrs/0034" in adrs
 
 
 def test_the_message_has_the_contract_fields_and_an_elements_object():

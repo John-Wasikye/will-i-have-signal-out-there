@@ -26,4 +26,5 @@ The live stream started its `v2` checkpoint on Nov 18, 2026. The rule deleted th
 - Measured on `v2` (Nov 19 to 26, 2026): about 0.5 MB written a night. With 100 batches kept and 30 days of deleted copies, the folder levels off at about 65 MB, about $0.0015 a month.
 - The old `.../live/` folder and the rest of `v2` are no longer removed by age. Together they are under 1 MB; the clean-up work (C24) removes them.
 - `docs/Build_Plan_Decisions.docx` still says Spark checkpoints are deleted after 7 days.
+- Contract `orbit_update_stream` 0.2.2 (approved by John, Dec 4, 2026) has the v3 path.
 - Links: [ADR-0019](0019-raw-data-immutable-and-storage-rules.md); [requirements PR-20](../requirements.md); [operations](../operations.md).
