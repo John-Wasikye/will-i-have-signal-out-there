@@ -1,9 +1,9 @@
-# Data contract (ODCS). 0.1.0 approved by John (Oct 28, 2026), Phase B. 0.2.0 approved by John (Nov 18, 2026): the message as built (key, value fields, topic, retention, watermark, checkpoint path, ADR 0016 and ADR 0028). 0.2.1 approved by John (Nov 18, 2026): the measured rate and the v2 checkpoint path with one state partition. ODCS version is a working placeholder (design-doc OQ-32).
+# Data contract (ODCS). 0.1.0 approved by John (Oct 28, 2026), Phase B. 0.2.0 approved by John (Nov 18, 2026): the message as built (key, value fields, topic, retention, watermark, checkpoint path, ADR 0016 and ADR 0028). 0.2.1 approved by John (Nov 18, 2026): the measured rate and the v2 checkpoint path with one state partition. 0.2.2 proposed (Dec 4, 2026): the v3 checkpoint path, kept without an age rule (platform ADR-0034). ODCS version is a working placeholder (design-doc OQ-32).
 apiVersion: v3.0.2
 kind: DataContract
 id: p1-internal-orbit-update-stream
 name: orbit_update_stream
-version: 0.2.1
+version: 0.2.2
 status: active
 domain: project1-signal-planner
 dataProduct: signal-planner
@@ -27,7 +27,7 @@ servers:
       - property: watermark
         value: 2 hours
       - property: checkpointLocation
-        value: s3a://<lake bucket>/checkpoints/orbit-element-sets/<env>/v2/
+        value: s3a://<lake bucket>/checkpoints/orbit-element-sets/<env>/v3/
       - property: statePartitions
         value: "1"
 slaProperties:

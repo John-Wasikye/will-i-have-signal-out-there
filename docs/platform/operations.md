@@ -125,7 +125,8 @@ Each runbook names the symptom, how it is found, the first action, and what to r
 | Data | Rule |
 |---|---|
 | Dev data | Deleted after 14 days |
-| Temporary files and Spark checkpoints | Deleted after 7 days |
+| Temporary files | Deleted after 7 days |
+| Spark checkpoints | Kept; Spark removes its own old batches (platform ADR-0034, Dec 4, 2026) |
 | Failed partial uploads | Deleted after 7 days |
 | Pipeline logs | Deleted after 90 days |
 | Security logs (CloudTrail, including Parameter Store reads) | Kept 1 year |

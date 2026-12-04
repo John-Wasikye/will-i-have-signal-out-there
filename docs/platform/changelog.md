@@ -1,5 +1,10 @@
 # Changelog: Platform
 
+## Dec 4, 2026: Spark checkpoints are kept
+
+- ADR-0034: the lake's `spark-checkpoints` rule (delete after 7 days) is removed. It deleted part of the orbit stream's checkpoint from Nov 26, 2026, and `find_changed_satellites` failed every night from Nov 27 to Dec 4. Spark removes its own old batches, so the folder levels off at about 65 MB.
+- Requirement PR-20, trip-planner FR-59 and ADR 0016, both operations tables and the storage module README follow. A Terraform test fails if a live lake rule expires the stream's checkpoint.
+
 ## Nov 17, 2026: the site's package audit accepts dated exceptions
 
 - GitHub published advisory GHSA-fc5q-39xc-vjpf (picomatch, ReDoS, high) at 15:56 UTC. Every picomatch version up to the newest, 4.0.7, is affected and none is fixed, so `npm audit --audit-level=moderate` failed the site job on every branch.

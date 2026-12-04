@@ -30,7 +30,7 @@ def test_both_contracts_are_approved_at_the_versions_this_change_builds():
         first_line = path.read_text(encoding="utf-8").splitlines()[0]
         assert f"{version} approved by John (Nov 18, 2026)" in first_line, path.name
     assert "0.2.1 approved by John (Nov 18, 2026)" in STREAM.read_text(encoding="utf-8")
-    assert _load(STREAM)["version"] == "0.2.1"
+    assert _load(STREAM)["version"] == "0.2.2"
     assert _load(TABLE)["version"] == "0.1.0"
 
 
@@ -60,7 +60,7 @@ def test_the_stream_contract_names_the_topic_retention_watermark_and_checkpoint_
     assert settings["retention"] == "7 days"
     assert settings["watermark"] == "2 hours"
     assert settings["checkpointLocation"] == (
-        "s3a://<lake bucket>/checkpoints/orbit-element-sets/<env>/v2/"
+        "s3a://<lake bucket>/checkpoints/orbit-element-sets/<env>/v3/"
     )
     assert settings["statePartitions"] == "1"
 

@@ -10,6 +10,10 @@ This file records two things: changes to the documents, and, once code exists, c
 
 ## Documents
 
+### Dec 4, 2026: the orbit stream starts a new checkpoint
+
+- The lake's 7-day rule on `checkpoints/` deleted part of the `v2` checkpoint from Nov 26, 2026, and `find_changed_satellites` failed every night from Nov 27 to Dec 4. The rule is gone (platform ADR-0034), and the stream starts again at `.../<env>/v3/`. Contract `orbit_update_stream` 0.2.2 (proposed) has the new path. `orbit_changed_satellite` has no rows for Nov 27 to Dec 4.
+
 ### Nov 18, 2026: the orbit stream measured, one state partition
 
 - The first live night published 10,872 element sets, not a few: CelesTrak refreshes most satellites daily. The code docstring, contract `orbit_update_stream` 0.2.1 (approved by John, Nov 18, 2026) and design doc C14 say so.

@@ -465,7 +465,7 @@ Evals, an LLM judge and red-team sets do not apply to the platform, except for t
 | Airflow database | On the box, saved to S3 (chosen) vs PostgreSQL always on | [ADR-0008](adrs/0008-airflow-database-saved-to-s3.md) |
 | Always-on parts | Lambda and Fargate on always-on storage only (chosen) | [ADR-0011](adrs/0011-always-on-writes-only-to-always-on-storage.md) |
 | Visitor data | DynamoDB (chosen) vs PostgreSQL on the box | [ADR-0006](adrs/0006-dynamodb-for-visitor-data.md) |
-| Storage rules | Clean-up schedule and 30-day Object Lock on live raw (chosen) | [ADR-0019](adrs/0019-raw-data-immutable-and-storage-rules.md) |
+| Storage rules | Clean-up schedule and 30-day Object Lock on live raw (chosen); Spark checkpoints kept without an age rule (chosen Dec 4, 2026) | [ADR-0019](adrs/0019-raw-data-immutable-and-storage-rules.md), [ADR-0034](adrs/0034-stream-checkpoints-kept-without-an-age-rule.md) |
 | Cost guards | Hard limits everywhere; session limit and idle shutdown as main guards; $40 budget as backup (chosen) | [ADR-0013](adrs/0013-cost-guards-and-spend-limits.md) |
 | Serving | DuckDB in Lambda behind API Gateway (chosen) vs a cluster engine | [ADR-0026](adrs/0026-serving-template-and-cold-start-notice.md) |
 | Container images | ARM images; one pinned Marquez build (chosen) | [ADR-0031](decisions.md), [ADR-0010](adrs/0010-openlineage-marquez-pinned-arm-build.md) |
