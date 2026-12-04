@@ -7,3 +7,11 @@
 # affected and none is fixed yet. Only the build, lint and test tools use it, with my own file
 # patterns; it is not in the site that visitors load. Remove this line when a fixed version lands.
 GHSA-fc5q-39xc-vjpf exp:2026-12-17
+
+# cross-spawn 7.0.6, a development package (through eslint). Command and argument injection when
+# spawning batch files on Windows; CI runs on Linux and only the lint tool uses it. Fixed in 7.1.0
+# (published 2026-11-28 18:48 UTC). I wait out a 7-day cooldown on new package versions, because
+# hijacked releases are usually caught within days. Reviewed 2026-12-04; update cross-spawn to
+# 7.1.0 or later after 2026-12-05 18:48 UTC and remove these lines.
+GHSA-ghv9-86vm-4v8m exp:2026-12-06
+GHSA-m6qr-m48x-3xhh exp:2026-12-06
