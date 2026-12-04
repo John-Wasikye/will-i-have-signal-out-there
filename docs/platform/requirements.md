@@ -107,7 +107,7 @@ Moved here from the skeleton so the first page goes live sooner [BD Extras moved
 
 | ID | Requirement | Source |
 |---|---|---|
-| PR-20 | S3 clean-up rules on every bucket: dev data deleted after 14 days; temporary files and Spark checkpoints after 7 days; failed partial uploads after 7 days; pipeline logs after 90 days; security logs (CloudTrail, including Parameter Store reads) kept 1 year; old file versions after 30 days; raw source files and published data kept. An alarm fires if storage passes a set size. | BP 1B.9; BD Storage clean-up; ADR-0019 |
+| PR-20 | S3 clean-up rules on every bucket: dev data deleted after 14 days; temporary files after 7 days (Spark checkpoints are kept, Spark removes its own old batches, ADR-0034); failed partial uploads after 7 days; pipeline logs after 90 days; security logs (CloudTrail, including Parameter Store reads) kept 1 year; old file versions after 30 days; raw source files and published data kept. An alarm fires if storage passes a set size. | BP 1B.9; BD Storage clean-up; ADR-0019; ADR-0034 |
 | PR-21 | Live raw files are locked against deletion or overwrite for 30 days (governance mode); dev files are not locked. | BP Raw file lock; BD Raw-file lock; ADR-0019 |
 | PR-22 | Lambda cold starts are measured. Median warm latency and 95th-percentile cold-start time are reported in the README. | BP 1B.9; BD Cold starts |
 | PR-23 | A weekly smoke test pulls one small sample from every source a project uses and alerts on any format change. | BP 1B.9; BD Source changes |

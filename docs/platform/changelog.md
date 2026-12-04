@@ -1,5 +1,17 @@
 # Changelog: Platform
 
+## Dec 4, 2026: site lint packages: minimatch 11.0.8, a dated wait for cross-spawn
+
+- New advisories (Dec 1 to 4) for minimatch 11.0.4 and cross-spawn 7.0.6 failed the site job's audit. Both are lint-only packages.
+- The minimatch override moves to 11.0.8 (Nov 11, published with provenance), which fixes all three minimatch advisories. I chose it over the newest 11.0.10 (Nov 30) to keep a 7-day wait on new versions, because hijacked releases are usually caught within days.
+- cross-spawn's fix, 7.1.0, was published Nov 28, inside that wait, so its two advisories are accepted until Dec 6, 2026. The flaws are Windows-only, and CI runs on Linux.
+- Checked before the commit: the lock file changes only minimatch and `@isaacs/nonrecursive-glob-match` (1.0.3 to 1.1.0); installed with `npm ci --ignore-scripts`; `npm audit signatures` verified 179 registry signatures and 78 attestations.
+
+## Dec 4, 2026: Spark checkpoints are kept
+
+- ADR-0034: the lake's `spark-checkpoints` rule (delete after 7 days) is removed. It deleted part of the orbit stream's checkpoint from Nov 26, 2026, and `find_changed_satellites` failed every night from Nov 27 to Dec 4. Spark removes its own old batches, so the folder levels off at about 65 MB.
+- Requirement PR-20, trip-planner FR-59 and ADR 0016, both operations tables and the storage module README follow. A Terraform test fails if a live lake rule expires the stream's checkpoint.
+
 ## Nov 17, 2026: the site's package audit accepts dated exceptions
 
 - GitHub published advisory GHSA-fc5q-39xc-vjpf (picomatch, ReDoS, high) at 15:56 UTC. Every picomatch version up to the newest, 4.0.7, is affected and none is fixed, so `npm audit --audit-level=moderate` failed the site job on every branch.

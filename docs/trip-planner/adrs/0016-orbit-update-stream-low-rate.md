@@ -20,5 +20,5 @@ The nightly run publishes each new element set to Kafka. A Structured Streaming 
 ## Consequences
 
 - Replaying a day of updates must write the same rows (AC-1B.2).
-- Checkpoints are temporary files removed after 7 days by the clean-up rules.
+- Checkpoints are temporary files removed after 7 days by the clean-up rules. Changed Dec 4, 2026 (platform ADR-0034): a stream needs its whole checkpoint, so checkpoints have no age rule.
 - Watermark value, topic and the definition of "changed" are decided in ADR 0028 (OQ-30).
