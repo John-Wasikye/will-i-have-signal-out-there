@@ -161,8 +161,9 @@ resource "aws_s3_bucket_object_lock_configuration" "raw_live" {
   depends_on = [aws_s3_bucket_versioning.this]
 }
 
-# Clean-up rules (requirements PR-20, ADR-0019). Prefixes "tmp/", "checkpoints/" and "logs/" are
-# the only places pipelines write temporary data, checkpoints and logs.
+# Clean-up rules (requirements PR-20, ADR-0019). Prefixes "tmp/" and "logs/" are the only places
+# pipelines write temporary data and logs. Spark checkpoints under "checkpoints/" have no age rule:
+# a stream needs its whole checkpoint, and Spark removes its own old batches (ADR-0034).
 # Raw and published data are kept, except for the 14-day dev expiry.
 resource "aws_s3_bucket_lifecycle_configuration" "this" {
   for_each = local.buckets
@@ -199,19 +200,6 @@ resource "aws_s3_bucket_lifecycle_configuration" "this" {
 
     filter {
       prefix = "tmp/"
-    }
-
-    expiration {
-      days = 7
-    }
-  }
-
-  rule {
-    id     = "spark-checkpoints"
-    status = "Enabled"
-
-    filter {
-      prefix = "checkpoints/"
     }
 
     expiration {

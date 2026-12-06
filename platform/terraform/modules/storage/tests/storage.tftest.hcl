@@ -125,6 +125,30 @@ run "temporary_files_expire_after_7_days" {
   }
 }
 
+run "live_stream_checkpoints_never_expire" {
+  command = plan
+
+  variables {
+    env = "live"
+  }
+
+  # A streaming checkpoint must live as long as the stream; Spark removes its own old batches.
+  # A 7-day rule on checkpoints/ broke the orbit stream from Nov 27, 2026 (ADR-0034).
+  assert {
+    # When this fails, Terraform 1.16.4 prints "fail" for this run and then crashes while
+    # printing the rule list (the provider types newer_noncurrent_versions differently per
+    # rule). The exit code is still an error, so CI still goes red.
+    condition = length([
+      for r in aws_s3_bucket_lifecycle_configuration.this["lake"].rule : r.id
+      if length(r.expiration) > 0 && startswith(
+        "checkpoints/orbit-element-sets/live/",
+        try(r.filter[0].prefix != null ? r.filter[0].prefix : "", "")
+      )
+    ]) == 0
+    error_message = "No live lake rule may expire objects under the stream checkpoint folder."
+  }
+}
+
 run "rejects_an_unknown_environment" {
   command = plan
 

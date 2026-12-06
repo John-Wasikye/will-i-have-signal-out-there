@@ -50,8 +50,9 @@ WATERMARK = "2 hours"
 STATE_PARTITIONS = "1"
 # Spark keeps the partition count inside a checkpoint and ignores a new setting, so the move to one
 # partition (Nov 18, 2026) starts a new checkpoint folder. The stream then reads the topic again
-# from the start, and the MERGE writes the same rows (AC-1B.2).
-CHECKPOINT_VERSION = "v2"
+# from the start, and the MERGE writes the same rows (AC-1B.2). v3 (Dec 2026): a 7-day clean-up
+# rule deleted part of v2 from Nov 26, 2026, which Spark cannot resume; the rule is gone (ADR-0034).
+CHECKPOINT_VERSION = "v3"
 CHANGED_TABLE = "orbit_changed_satellite"
 SOURCE_TABLE = "celestrak_gp"
 DEFAULT_BOOTSTRAP = "kafka.kafka.svc.cluster.local:9092"

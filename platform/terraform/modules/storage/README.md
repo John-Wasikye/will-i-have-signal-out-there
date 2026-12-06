@@ -2,7 +2,7 @@
 
 I use this module to create the three S3 buckets for one environment: raw, lake and site.
 
-Every bucket has versioning, a public access block, default AES-256 encryption, and a policy that denies requests without TLS. Every bucket has the clean-up rules from my platform requirements (PR-20). Pipelines write temporary files under `tmp/`, Spark checkpoints under `checkpoints/`, and logs under `logs/`.
+Every bucket has versioning, a public access block, default AES-256 encryption, and a policy that denies requests without TLS. Every bucket has the clean-up rules from my platform requirements (PR-20). Pipelines write temporary files under `tmp/` (deleted after 7 days) and logs under `logs/` (90 days). Spark checkpoints go under `checkpoints/` and have no age rule, because a stream needs its whole checkpoint (ADR-0034).
 
 Dev raw and lake data expire after 14 days. The live raw bucket has Object Lock in governance mode for 30 days. Object Lock must be set when a bucket is created, so I cannot add it later. Dev buckets are created with `force_destroy`, so they can be torn down cheaply.
 
