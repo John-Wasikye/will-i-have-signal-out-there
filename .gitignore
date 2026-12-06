@@ -33,6 +33,9 @@ backend.hcl
 # Lambda package build output
 platform/serving/build/
 
+# Spark jars for the Airflow image build, filled by platform/box/fetch_spark_jars.sh
+platform/box/spark-jars/
+
 # My working notes for picking the work up in a new session. They stay on my computer only.
 CONTEXT.md
 

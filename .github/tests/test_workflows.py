@@ -201,6 +201,31 @@ def test_the_image_is_built_on_arm_and_scanned_before_any_deploy(deploy):
     assert "vars.AWS_SET_UP == 'true'" in image["if"]
 
 
+CACHE_ACTION = "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"
+
+
+@pytest.mark.parametrize("which", ["ci", "deploy"])
+def test_the_image_build_takes_the_spark_jars_from_the_cache_then_the_fetch_script(deploy, which):
+    """Maven Central answered 429 to a CI build on Dec 6, 2026; the build no longer asks it."""
+    ci = _load(WORKFLOWS / "ci.yml")
+    job = {"ci": ci["jobs"]["box-image"], "deploy": deploy["jobs"]["image"]}[which]
+    steps = job["steps"]
+    cache = next(
+        (i for i, s in enumerate(steps) if s.get("uses", "").startswith("actions/cache@")), None
+    )
+    fetch = next(
+        (i for i, s in enumerate(steps) if "fetch_spark_jars.sh" in s.get("run", "")), None
+    )
+    build = next(i for i, s in enumerate(steps) if "docker build" in s.get("run", ""))
+
+    assert cache is not None and fetch is not None
+    assert steps[cache]["uses"] == CACHE_ACTION
+    assert steps[cache]["with"]["path"] == "platform/box/spark-jars"
+    assert "hashFiles('platform/box/spark-jars.txt')" in steps[cache]["with"]["key"]
+    assert cache < fetch < build
+    assert "platform/box/spark-jars" in steps[fetch]["run"]
+
+
 def test_dev_is_deployed_first_and_live_only_after_dev(deploy):
     jobs = deploy["jobs"]
     assert jobs["dev"]["needs"] == "image"

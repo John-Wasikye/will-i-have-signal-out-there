@@ -14,6 +14,7 @@ BOX = Path(__file__).resolve().parent.parent
 JAR_LIST = BOX / "spark-jars.txt"
 DOCKERFILE = BOX / "Dockerfile.airflow"
 SMOKE_TEST = BOX / "smoke_test_airflow_image.sh"
+FETCH = BOX / "fetch_spark_jars.sh"
 PYSPARK_VERSION = "3.5.9"
 
 
@@ -50,12 +51,108 @@ def test_the_jars_are_the_ones_pyspark_3_5_9_and_the_iceberg_packages_need():
         assert f"{artifact}-{version}.jar" in names
 
 
-def test_the_image_downloads_each_jar_from_maven_central_and_checks_its_sha1():
+def test_the_image_takes_the_jars_from_the_build_folder_and_checks_their_sha1():
+    """The build never contacts Maven Central; fetch_spark_jars.sh fills the folder first."""
     text = DOCKERFILE.read_text(encoding="utf-8")
 
     assert "spark-jars.txt" in text
-    assert "https://repo1.maven.org/maven2/" in text
+    assert "repo1.maven.org" not in text
+    assert "COPY --chown=airflow:root platform/box/spark-jars/ /tmp/spark-jars/" in text
     assert "sha1sum --check" in text
+
+
+def test_the_jar_folder_is_kept_out_of_git_but_not_out_of_the_build():
+    root = BOX.parent.parent
+    ignored = (root / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "platform/box/spark-jars/" in ignored
+    assert "spark-jars" not in (root / ".dockerignore").read_text(encoding="utf-8")
+
+
+def _fake_curl(folder: Path, body: bytes) -> Path:
+    """A curl stand-in that records its arguments and writes ``body`` to its --output path."""
+    log = folder / "curl-args.txt"
+    script = folder / "curl"
+    script.write_text(
+        "#!/usr/bin/env bash\n"
+        f'printf "%s\\n" "$*" >> "{log.as_posix()}"\n'
+        "while [ $# -gt 0 ]; do\n"
+        '  if [ "$1" = "--output" ]; then out="$2"; shift; fi\n'
+        "  shift\n"
+        "done\n"
+        f"printf '%s' '{body.decode()}' > \"$out\"\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    script.chmod(0o755)
+    return log
+
+
+def _run_fetch(tmp_path: Path, jar_list: Path, curl_body: bytes):
+    import os
+    import shutil
+    import subprocess
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    log = _fake_curl(bin_dir, curl_body)
+    out = tmp_path / "jars"
+    env = dict(os.environ, PATH=f"{bin_dir.as_posix()}{os.pathsep}{os.environ['PATH']}")
+    bash = shutil.which("bash")
+    assert bash, "bash is needed for the fetch script tests"
+    result = subprocess.run(
+        [bash, FETCH.as_posix(), out.as_posix(), jar_list.as_posix()],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result, out, log
+
+
+GOOD = b"jar bytes"
+
+
+def _list(tmp_path: Path, sha1: str) -> Path:
+    path = tmp_path / "spark-jars.txt"
+    path.write_text(f"# comment\norg/x/demo/1.0/demo-1.0.jar {sha1}\n", encoding="utf-8")
+    return path
+
+
+def _sha1(data: bytes) -> str:
+    import hashlib
+
+    return hashlib.sha1(data).hexdigest()  # noqa: S324, the list pins SHA-1 as Maven publishes it
+
+
+def test_fetch_downloads_a_missing_jar_from_maven_with_retries_and_keeps_it(tmp_path):
+    result, out, log = _run_fetch(tmp_path, _list(tmp_path, _sha1(GOOD)), GOOD)
+
+    assert result.returncode == 0, result.stderr
+    assert (out / "demo-1.0.jar").read_bytes() == GOOD
+    args = log.read_text(encoding="utf-8")
+    assert "https://repo1.maven.org/maven2/org/x/demo/1.0/demo-1.0.jar" in args
+    assert "--retry" in args
+    assert "--retry-all-errors" in args
+
+
+def test_fetch_skips_a_jar_already_there_with_the_right_sha1(tmp_path):
+    out = tmp_path / "jars"
+    out.mkdir()
+    (out / "demo-1.0.jar").write_bytes(GOOD)
+
+    result, _, log = _run_fetch(tmp_path, _list(tmp_path, _sha1(GOOD)), b"other")
+
+    assert result.returncode == 0, result.stderr
+    assert not log.exists()
+    assert (out / "demo-1.0.jar").read_bytes() == GOOD
+
+
+def test_fetch_fails_and_keeps_nothing_when_the_download_has_the_wrong_sha1(tmp_path):
+    result, out, log = _run_fetch(tmp_path, _list(tmp_path, _sha1(GOOD)), b"tampered")
+
+    assert log.exists(), "the script must have tried the download"
+    assert result.returncode != 0
+    assert not (out / "demo-1.0.jar").exists()
 
 
 def test_the_jars_go_in_the_folder_the_derby_removal_uses_after_that_removal():

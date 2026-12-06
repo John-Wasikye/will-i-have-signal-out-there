@@ -35,6 +35,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # The same jar cache as CI: Maven Central is asked only when the jar list changes.
+      - name: Restore the Spark jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: platform/box/spark-jars
+          key: spark-jars-${{ hashFiles('platform/box/spark-jars.txt') }}
+
+      - name: Fetch any missing Spark jar
+        run: bash platform/box/fetch_spark_jars.sh platform/box/spark-jars
+
       - name: Build the image
         run: docker build --file platform/box/Dockerfile.airflow --tag "portfolio-airflow:${GITHUB_SHA}" .
 

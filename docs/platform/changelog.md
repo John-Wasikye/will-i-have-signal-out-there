@@ -1,5 +1,11 @@
 # Changelog: Platform
 
+## Dec 6, 2026: the image build no longer asks Maven Central each time
+
+- A CI image build failed when Maven Central answered 429 (too many requests); the other CI run of the same commit passed. GitHub's runners share addresses, and each push built the image twice, each downloading all eight Spark jars.
+- `platform/box/fetch_spark_jars.sh` fills `platform/box/spark-jars/` from `spark-jars.txt`: it keeps a jar whose SHA-1 matches and downloads the rest with retries. CI and Deploy restore that folder from GitHub's cache (`actions/cache` v6.1.0, pinned by commit), keyed on the jar list, before the build.
+- `Dockerfile.airflow` copies the jars from the build folder and checks each SHA-1 again; it no longer downloads anything from Maven Central. The other steps, Debian's security updates included, still run fresh on every build. The jars in the image are the same files.
+
 ## Dec 4, 2026: site lint packages: minimatch 11.0.8, a dated wait for cross-spawn
 
 - New advisories (Dec 1 to 4) for minimatch 11.0.4 and cross-spawn 7.0.6 failed the site job's audit. Both are lint-only packages.
