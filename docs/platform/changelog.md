@@ -5,6 +5,7 @@
 - New advisories (Dec 1 to 4) for minimatch 11.0.4 and cross-spawn 7.0.6 failed the site job's audit. Both are lint-only packages.
 - The minimatch override moves to 11.0.8 (Nov 11, published with provenance), which fixes all three minimatch advisories. I chose it over the newest 11.0.10 (Nov 30) to keep a 7-day wait on new versions, because hijacked releases are usually caught within days.
 - cross-spawn's fix, 7.1.0, was published Nov 28, inside that wait, so its two advisories are accepted until Dec 6, 2026. The flaws are Windows-only, and CI runs on Linux.
+- Dec 6, 2026: the wait ended, so cross-spawn moves 7.0.6 to 7.1.2 (Nov 29; 7.1.1 and 7.1.2 finish the same Windows fix) and its exception lines are removed. Installed with `npm ci --ignore-scripts`; `npm audit signatures` verified 179 registry signatures and 78 attestations. A low advisory, GHSA-3924-r96c-gp9w (minimatch 11.0.6 to 11.0.9, fixed in 11.0.10), remains; the gate blocks only moderate and above.
 - Checked before the commit: the lock file changes only minimatch and `@isaacs/nonrecursive-glob-match` (1.0.3 to 1.1.0); installed with `npm ci --ignore-scripts`; `npm audit signatures` verified 179 registry signatures and 78 attestations.
 
 ## Dec 4, 2026: Spark checkpoints are kept
