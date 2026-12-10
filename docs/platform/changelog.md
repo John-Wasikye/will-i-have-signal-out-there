@@ -1,5 +1,11 @@
 # Changelog: Platform
 
+## Dec 10, 2026: minimatch 11.0.10, no audit exceptions left
+
+- The minimatch override moves from 11.0.8 to 11.0.10 (Nov 30, published by GitHub Actions with provenance; its npm commit matches the GitHub tag v11.0.10). It fixes the low advisory GHSA-3924-r96c-gp9w, so `npm audit` reports nothing.
+- GitHub withdrew the picomatch advisory GHSA-fc5q-39xc-vjpf on Nov 18, 2026, and `npm audit` no longer reports it, so I removed its exception. The exception list is now empty.
+- Checked before the commit: the lock file changes only minimatch; installed with `npm ci --ignore-scripts`; installed packages match the lock file; `npm audit signatures` verified 179 registry signatures and 78 attestations; lint still fails on a throwaway unused variable, so its file matching works.
+
 ## Dec 6, 2026: the image build no longer asks Maven Central each time
 
 - A CI image build failed when Maven Central answered 429 (too many requests); the other CI run of the same commit passed. GitHub's runners share addresses, and each push built the image twice, each downloading all eight Spark jars.
