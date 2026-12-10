@@ -15,7 +15,8 @@ JAR_LIST = BOX / "spark-jars.txt"
 DOCKERFILE = BOX / "Dockerfile.airflow"
 SMOKE_TEST = BOX / "smoke_test_airflow_image.sh"
 FETCH = BOX / "fetch_spark_jars.sh"
-PYSPARK_VERSION = "3.5.9"
+REQUIREMENTS = BOX / "requirements-airflow.txt"
+PYPROJECT = BOX.parent.parent / "pyproject.toml"
 
 
 def _jars() -> list[tuple[str, str]]:
@@ -29,6 +30,13 @@ def _names() -> list[str]:
     return [path.rsplit("/", 1)[1] for path, _ in _jars()]
 
 
+def _image_pyspark_version() -> str:
+    """Return the PySpark version the image installs, from requirements-airflow.txt."""
+    pins = re.findall(r"^pyspark==(\S+)$", REQUIREMENTS.read_text(encoding="utf-8"), re.MULTILINE)
+    assert len(pins) == 1
+    return pins[0]
+
+
 def test_every_jar_has_a_maven_path_with_its_version_and_a_40_digit_sha1():
     assert len(_jars()) == 8
     for path, sha1 in _jars():
@@ -37,11 +45,13 @@ def test_every_jar_has_a_maven_path_with_its_version_and_a_40_digit_sha1():
         assert re.fullmatch(r"[0-9a-f]{40}", sha1), path
 
 
-def test_the_jars_are_the_ones_pyspark_3_5_9_and_the_iceberg_packages_need():
+def test_the_jars_are_the_ones_the_image_pyspark_and_the_iceberg_packages_need():
+    """Spark's Kafka connector must be the same version as Spark itself."""
     names = _names()
+    pyspark = _image_pyspark_version()
 
-    assert f"spark-sql-kafka-0-10_2.12-{PYSPARK_VERSION}.jar" in names
-    assert f"spark-token-provider-kafka-0-10_2.12-{PYSPARK_VERSION}.jar" in names
+    assert f"spark-sql-kafka-0-10_2.12-{pyspark}.jar" in names
+    assert f"spark-token-provider-kafka-0-10_2.12-{pyspark}.jar" in names
     assert "kafka-clients-3.4.1.jar" in names
     assert "commons-pool2-2.11.1.jar" in names
     assert "hadoop-aws-3.3.4.jar" in names
@@ -70,6 +80,13 @@ def test_the_jars_are_stored_in_the_image_once():
 
     assert "RUN --mount=type=bind,source=platform/box/spark-jars,target=/tmp/spark-jars" in text
     assert not re.search(r"^(COPY|ADD)\b.*platform/box/spark-jars/", text, re.MULTILINE)
+
+
+def test_ci_spark_tests_install_the_same_pyspark_as_the_image():
+    """The spark extra in pyproject.toml is what CI's Spark tests run on."""
+    text = PYPROJECT.read_text(encoding="utf-8")
+
+    assert f'spark = ["pyspark=={_image_pyspark_version()}"]' in text
 
 
 def test_the_jar_folder_is_kept_out_of_git_but_not_out_of_the_build():
