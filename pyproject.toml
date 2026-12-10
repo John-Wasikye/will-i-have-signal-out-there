@@ -20,7 +20,7 @@ dependencies = [
 packages = []
 
 [project.optional-dependencies]
-spark = ["pyspark==3.5.9"]
+spark = ["pyspark==3.5.10"]
 # For closing incident records from a laptop (pipelines/platform/publish/incidents.py).
 # Same pin as the box host (platform/box/requirements-host.txt).
 ops = ["boto3==1.43.97"]
