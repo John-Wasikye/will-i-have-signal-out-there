@@ -1,5 +1,10 @@
 # Changelog: Platform
 
+## Dec 10, 2026: the box's own packages are pinned with checksums
+
+- The database backup and the watchdog run on the box with its AWS role, outside the Airflow image. Their requirements pinned only boto3 and pyarrow, so every install took the newest dependencies boto3 allowed. On Dec 10 the reinstall took botocore 1.44.23, published 36 minutes earlier. I replaced it on the box with 1.44.16 (checked by its SHA-256) and restarted the watchdog.
+- `requirements-host.txt` now lists all eight packages (boto3, botocore, s3transfer, jmespath, python-dateutil, six, urllib3, pyarrow) at exact versions with the SHA-256 of each file, and `install.sh` installs them with `--require-hashes`, so pip refuses any other version or file.
+
 ## Dec 10, 2026: box packages, with Spark 3.5.10 and its Kafka connector
 
 - Dependabot's box group (11 updates, each published at least 7 days before) moves pyspark from 3.5.9 to 3.5.10, among others. Spark's Kafka connector must match Spark's version, but the jar test pinned "3.5.9" itself, so CI passed with the old connector jars.

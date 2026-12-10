@@ -21,7 +21,7 @@ def test_every_added_package_names_an_exact_version():
 
 
 def _pin(path: Path, name: str) -> str:
-    match = re.search(rf"^{name}==(\S+)$", path.read_text(encoding="utf-8"), re.MULTILINE)
+    match = re.search(rf"^{name}==([^\s\\]+)", path.read_text(encoding="utf-8"), re.MULTILINE)
     assert match, f"{name} is not pinned in {path.name}"
     return match.group(1)
 
