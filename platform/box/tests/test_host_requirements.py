@@ -54,6 +54,7 @@ def test_the_pins_cover_every_package_boto3_and_pyarrow_need():
 
 
 def test_the_install_refuses_a_file_whose_hash_is_not_listed():
-    pip_line = next(line for line in INSTALL.read_text(encoding="utf-8").splitlines() if "requirements-host.txt" in line)
+    lines = INSTALL.read_text(encoding="utf-8").splitlines()
+    pip_line = next(line for line in lines if "requirements-host.txt" in line)
 
     assert "--require-hashes" in pip_line

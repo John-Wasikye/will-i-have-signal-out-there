@@ -100,7 +100,7 @@ run env DESIRED_VERSION="${HELM_VERSION}" \
 step "install the python tools for the box scripts"
 # The database restore and the watchdog are Python scripts that run on the box itself.
 run dnf install --assumeyes python3.11 python3.11-pip
-run python3.11 -m pip install --requirement "${script_dir}/requirements-host.txt"
+run python3.11 -m pip install --require-hashes --requirement "${script_dir}/requirements-host.txt"
 
 step "create the ${NAMESPACE} namespace"
 run bash -c "kubectl create namespace ${NAMESPACE} --dry-run=client --output yaml | kubectl apply -f -"
