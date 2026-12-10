@@ -42,17 +42,17 @@ RUN spark_jars="$(python -c 'import os, pyspark; print(os.path.join(os.path.dirn
 # and not downloaded by each Spark start. The nightly run must not depend on Maven Central being
 # up, and neither does this build: run fetch_spark_jars.sh first, which fills platform/box/spark-jars/
 # (CI keeps that folder in its cache). Each jar is pinned in spark-jars.txt by SHA-1, checked again
-# here, and a missing jar or a mismatch fails the build.
+# here, and a missing jar or a mismatch fails the build. The folder is read through a bind mount
+# (BuildKit), not copied in: a COPY would store the jars a second time in a layer of their own.
 COPY --chown=airflow:root platform/box/spark-jars.txt /tmp/spark-jars.txt
-COPY --chown=airflow:root platform/box/spark-jars/ /tmp/spark-jars/
-RUN spark_jars="$(python -c 'import os, pyspark; print(os.path.join(os.path.dirname(pyspark.__file__), "jars"))')" \
+RUN --mount=type=bind,source=platform/box/spark-jars,target=/tmp/spark-jars \
+    spark_jars="$(python -c 'import os, pyspark; print(os.path.join(os.path.dirname(pyspark.__file__), "jars"))')" \
     && grep --invert-match '^#' /tmp/spark-jars.txt | grep --invert-match '^[[:space:]]*$' \
     | while read -r path sha1; do \
         echo "${sha1}  /tmp/spark-jars/${path##*/}" | sha1sum --check - \
         && cp "/tmp/spark-jars/${path##*/}" "${spark_jars}/" \
         || exit 1; \
-    done \
-    && rm -rf /tmp/spark-jars
+    done
 ENV SPARK_JARS_IN_IMAGE=1
 
 # dbt gets its own environment, because Airflow's constraint file refuses it (pathspec). It has no
