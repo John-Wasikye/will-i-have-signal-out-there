@@ -1,5 +1,11 @@
 # Changelog: Platform
 
+## Dec 10, 2026: box packages, with Spark 3.5.10 and its Kafka connector
+
+- Dependabot's box group (11 updates, each published at least 7 days before) moves pyspark from 3.5.9 to 3.5.10, among others. Spark's Kafka connector must match Spark's version, but the jar test pinned "3.5.9" itself, so CI passed with the old connector jars.
+- The two connector jars in `spark-jars.txt` move to 3.5.10 (SHA-1s from Maven Central's `.sha1` files), and the `spark` extra in `pyproject.toml`, which CI's Spark tests install, moves to 3.5.10 too. Spark 3.5.10 still uses Hadoop 3.3.4, Kafka clients 3.4.1 and commons-pool2 2.11.1, so the other jars stay.
+- The jar tests now read the version from `requirements-airflow.txt` and check `pyproject.toml`, so a future pyspark bump fails CI until the connector follows.
+
 ## Dec 10, 2026: minimatch 11.0.10, no audit exceptions left
 
 - The minimatch override moves from 11.0.8 to 11.0.10 (Nov 30, published by GitHub Actions with provenance; its npm commit matches the GitHub tag v11.0.10). It fixes the low advisory GHSA-3924-r96c-gp9w, so `npm audit` reports nothing.
