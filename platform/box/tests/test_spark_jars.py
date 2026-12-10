@@ -57,8 +57,19 @@ def test_the_image_takes_the_jars_from_the_build_folder_and_checks_their_sha1():
 
     assert "spark-jars.txt" in text
     assert "repo1.maven.org" not in text
-    assert "COPY --chown=airflow:root platform/box/spark-jars/ /tmp/spark-jars/" in text
     assert "sha1sum --check" in text
+
+
+def test_the_jars_are_stored_in_the_image_once():
+    """A COPY of the jar folder is a layer of its own (about 364 MB) that a later rm cannot shrink.
+
+    The build reads the folder through a bind mount instead, so only the step that puts the jars
+    in PySpark's folder stores them.
+    """
+    text = DOCKERFILE.read_text(encoding="utf-8")
+
+    assert "RUN --mount=type=bind,source=platform/box/spark-jars,target=/tmp/spark-jars" in text
+    assert not re.search(r"^(COPY|ADD)\b.*platform/box/spark-jars/", text, re.MULTILINE)
 
 
 def test_the_jar_folder_is_kept_out_of_git_but_not_out_of_the_build():
