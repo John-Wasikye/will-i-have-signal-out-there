@@ -12,6 +12,7 @@ These are the files that run on the session box, the one computer that runs the 
 | `install.sh` | Sets up the box: the image registry sign-in, k3s, Helm, the Python tools, the database secrets, the platform settings, Airflow, the database restore, a restart, and the watchdog. |
 | `kafka.yaml` | One Kafka broker for the orbit update stream: KRaft mode, the official image pinned by digest, a volume for the log, 7 days of retention. `install.sh` applies it and creates the topic `orbit-element-sets` if it is missing. |
 | `spark-jars.txt` | The Spark jars baked into the Airflow image (Iceberg, the Kafka connector, Hadoop S3), each with its SHA-1. The build fails on a mismatch. |
+| `fetch_spark_jars.sh` | Puts those jars in `platform/box/spark-jars/` (not in git) before an image build. It keeps a jar whose SHA-1 matches and downloads the rest from Maven Central with retries. CI and Deploy keep the folder in GitHub's cache, keyed on `spark-jars.txt`, so Maven Central is asked only when the list changes. Run it once before a local build. |
 | `ecr_registry_login.sh` | Writes a fresh ECR password where k3s reads it, so k3s can pull my image from the private repository. A service runs it before k3s at every boot. |
 | `requirements-host.txt` | The Python packages for the scripts that run on the box itself. |
 | `airflow_db_backup.py` | Saves Airflow's database to S3 and restores the newest copy. |

@@ -4,7 +4,8 @@
 # and builds for both amd64 and arm64. It adds Java and PySpark for the Spark jobs and my
 # pipeline code. It never runs as root. The database backup runs on the box, not in this image.
 #
-# Build from the repository root:
+# Build from the repository root, after putting the Spark jars in platform/box/spark-jars/:
+#   bash platform/box/fetch_spark_jars.sh platform/box/spark-jars
 #   docker build --file platform/box/Dockerfile.airflow --tag portfolio-airflow:local .
 FROM apache/airflow:3.3.2-python3.11
 
@@ -39,9 +40,19 @@ RUN spark_jars="$(python -c 'import os, pyspark; print(os.path.join(os.path.dirn
 
 # Spark loads every jar in that folder at start, so the jars it needs are put there at build time
 # and not downloaded by each Spark start. The nightly run must not depend on Maven Central being
-# up. Each jar is pinned in spark-jars.txt by SHA-1, and a mismatch fails the build.
+# up, and neither does this build: run fetch_spark_jars.sh first, which fills platform/box/spark-jars/
+# (CI keeps that folder in its cache). Each jar is pinned in spark-jars.txt by SHA-1, checked again
+# here, and a missing jar or a mismatch fails the build.
 COPY --chown=airflow:root platform/box/spark-jars.txt /tmp/spark-jars.txt
-RUN spark_jars="$(python -c 'import os, pyspark; print(os.path.join(os.path.dirname(pyspark.__file__), "jars"))')"     && grep --invert-match '^#' /tmp/spark-jars.txt | while read -r path sha1; do         curl --fail --silent --show-error --location             --output "${spark_jars}/${path##*/}" "https://repo1.maven.org/maven2/${path}"         && echo "${sha1}  ${spark_jars}/${path##*/}" | sha1sum --check -         || exit 1;     done
+COPY --chown=airflow:root platform/box/spark-jars/ /tmp/spark-jars/
+RUN spark_jars="$(python -c 'import os, pyspark; print(os.path.join(os.path.dirname(pyspark.__file__), "jars"))')" \
+    && grep --invert-match '^#' /tmp/spark-jars.txt | grep --invert-match '^[[:space:]]*$' \
+    | while read -r path sha1; do \
+        echo "${sha1}  /tmp/spark-jars/${path##*/}" | sha1sum --check - \
+        && cp "/tmp/spark-jars/${path##*/}" "${spark_jars}/" \
+        || exit 1; \
+    done \
+    && rm -rf /tmp/spark-jars
 ENV SPARK_JARS_IN_IMAGE=1
 
 # dbt gets its own environment, because Airflow's constraint file refuses it (pathspec). It has no
