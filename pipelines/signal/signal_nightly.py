@@ -127,7 +127,10 @@ from trail_loader import (
     trail_line_rows,
     trail_point_rows,
 )
+from trail_loader import RAW_PREFIX as TRAILS_RAW_PREFIX
 
+# How long the trails already loaded stand in for a source that returns none for the park (OQ-45).
+TRAILS_EMPTY_LIMIT = timedelta(days=30)
 # Tiles reach 1 km past the horizon range, so no ray from a point near a tile edge runs off them.
 TILE_MARGIN_M = 1_000
 # Kept beside, not under, the OpenCelliD files, so the file listing never reads it as a manifest.
@@ -243,11 +246,17 @@ def load_trails_if_changed(
     The pages are compared with the hashes of the pages the last load came from, read from
     ``nps_trail_line``, not with the last pull kept in S3: a pull that was kept but never loaded
     must still be loaded. Returns ``{"changed": False}``, or the row count of each table.
+
+    When the service returns no trail at all for the park and trails were loaded before, the
+    loaded trails stay in use and the pull is kept as evidence (OQ-45). The empty spell counts
+    from the first pull kept after the last load; after ``TRAILS_EMPTY_LIMIT`` the run stops.
+    Lines that come back but do not match still stop the run at once.
     """
     contracts = Path(contracts_dir)
     pages = fetch_trail_pages(PHASE_A_UNIT_CODE, now_utc=now_utc, opener=opener)
     page_hashes = {hashlib.sha256(page.body).hexdigest() for page in pages}
-    if page_hashes == _loaded_hashes(spark, f"{CATALOG_NAME}.{namespace}.nps_trail_line"):
+    trail_table = f"{CATALOG_NAME}.{namespace}.nps_trail_line"
+    if page_hashes == _loaded_hashes(spark, trail_table):
         return {"changed": False}
 
     manifests = store_trail_pages(s3, raw_bucket, pages)
@@ -257,6 +266,15 @@ def load_trails_if_changed(
         for line in parse_trail_geojson(page.body, contracts / "nps_trails.yaml"):
             page_of_line[line.trail_line_id] = number
             lines.append(line)
+    if not lines:
+        empty_since = _trails_empty_since(s3, raw_bucket, spark, trail_table)
+        if empty_since is not None:
+            if now_utc - empty_since >= TRAILS_EMPTY_LIMIT:
+                raise ValueError(
+                    f"no {PHASE_A_UNIT_CODE} trails since {format_utc(empty_since)}; the trails "
+                    f"loaded before stand in for {TRAILS_EMPTY_LIMIT.days} days at most (OQ-45)"
+                )
+            return {"changed": False, "source_empty_since_utc": format_utc(empty_since)}
     selected = select_trails(lines, PHASE_A_TRAILS)
     line_rows = [
         row
@@ -655,6 +673,32 @@ def _loaded_hashes(spark, table: str) -> set[str]:  # noqa: ANN001
         f"WHERE run_date = (SELECT MAX(run_date) FROM {table})"
     )
     return {row["content_sha256"] for row in spark.sql(query).collect()}
+
+
+def _trails_empty_since(s3, raw_bucket: str, spark, table: str) -> datetime | None:  # noqa: ANN001
+    """Return the fetch time of the first trail pull kept after the last load, or None.
+
+    None means no trails were ever loaded, so there is nothing to stand in for the source.
+    """
+    if not spark.catalog.tableExists(table):
+        return None
+    query = (
+        f"SELECT unix_timestamp(MAX(fetched_at_utc)) AS newest FROM {table} "
+        f"WHERE run_date = (SELECT MAX(run_date) FROM {table})"
+    )
+    loaded_at = datetime.fromtimestamp(spark.sql(query).collect()[0]["newest"], UTC)
+    prefix = f"{TRAILS_RAW_PREFIX}/unitcode={PHASE_A_UNIT_CODE}/fetched_at="
+    pages = s3.get_paginator("list_objects_v2").paginate(Bucket=raw_bucket, Prefix=prefix)
+    kept = {
+        _folder_time(item["Key"], prefix) for page in pages for item in page.get("Contents", [])
+    }
+    return min(moment for moment in kept if moment > loaded_at)
+
+
+def _folder_time(key: str, prefix: str) -> datetime:
+    """Return the UTC time in a ``.../fetched_at=<time>/...`` key that starts with ``prefix``."""
+    stamp = key[len(prefix) :].split("/")[0]
+    return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
 
 
 def _newest_run_date(spark, table: str) -> date | None:  # noqa: ANN001

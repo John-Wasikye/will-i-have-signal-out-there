@@ -74,11 +74,16 @@ class FakeS3:
 
 
 class FakeSpark:
-    """Records what each table was given. ``loaded`` answers the query for loaded page hashes."""
+    """Records what each table was given. ``loaded`` answers the query for loaded page hashes.
 
-    def __init__(self, existing=(), loaded=()):
+    ``loaded_fetched_at`` answers the query for the newest fetch time of the loaded pages, which
+    asks for seconds since 1970 so the session time zone cannot shift it.
+    """
+
+    def __init__(self, existing=(), loaded=(), loaded_fetched_at=None):
         self.existing = set(existing)
         self.loaded = list(loaded)
+        self.loaded_fetched_at = loaded_fetched_at
         self.written: dict[str, list[dict]] = {}
         self.statements: list[str] = []
         spark = self
@@ -91,6 +96,9 @@ class FakeSpark:
 
     def sql(self, statement):
         self.statements.append(statement)
+        if "unix_timestamp(MAX(fetched_at_utc))" in statement:
+            rows = [{"newest": int(self.loaded_fetched_at.timestamp())}]
+            return type("Result", (), {"collect": lambda _self: rows})()
         rows = [{"content_sha256": value} for value in self.loaded]
         return type("Result", (), {"collect": lambda _self: rows})()
 
@@ -264,3 +272,84 @@ def test_trails_are_loaded_again_when_the_last_load_was_from_other_pages():
 
     assert result["changed"] is True
     assert "trail_point" in spark.written
+
+
+# In December 2026 the NPS service stopped returning any Grand Canyon trail (OQ-45).
+EMPTY_PAGE = _page([])
+TRAILS_PREFIX = "signal/nps/trails/unitcode=GRCA"
+
+
+def _spark_with_loaded_trails(fetched_at: datetime) -> FakeSpark:
+    return FakeSpark(
+        existing={f"portfolio.{NAMESPACE}.nps_trail_line"},
+        loaded=[hashlib.sha256(_page(TRAILS)).hexdigest()],
+        loaded_fetched_at=fetched_at,
+    )
+
+
+def _keep_pull(s3: FakeS3, at: datetime, body: bytes = EMPTY_PAGE) -> None:
+    folder = f"{TRAILS_PREFIX}/fetched_at={at.strftime('%Y-%m-%dT%H:%M:%SZ')}"
+    s3.objects[f"{folder}/page-000.json"] = body
+    s3.objects[f"{folder}/page-000.manifest.json"] = b"{}"
+
+
+def _load_trails(spark: FakeSpark, s3: FakeS3, body: bytes) -> dict:
+    return load_trails_if_changed(
+        spark,
+        s3,
+        "raw",
+        RUN_DATE,
+        contracts_dir=CONTRACTS,
+        namespace=NAMESPACE,
+        now_utc=NOW,
+        opener=FakeOpener(body),
+    )
+
+
+def test_a_park_with_no_trails_in_the_source_keeps_the_trails_already_loaded():
+    s3 = FakeS3()
+    spark = _spark_with_loaded_trails(NOW - timedelta(days=40))
+
+    result = _load_trails(spark, s3, EMPTY_PAGE)
+
+    assert result == {"changed": False, "source_empty_since_utc": "2026-10-29T10:01:00Z"}
+    assert spark.written == {}
+    assert s3.objects[f"{TRAILS_PREFIX}/fetched_at=2026-10-29T10:01:00Z/page-000.json"] == (
+        EMPTY_PAGE
+    )
+
+
+def test_the_empty_source_is_counted_from_the_first_pull_kept_after_the_last_load():
+    s3 = FakeS3()
+    _keep_pull(s3, NOW - timedelta(days=45), _page(TRAILS))
+    _keep_pull(s3, NOW - timedelta(days=29, hours=23))
+    _keep_pull(s3, NOW - timedelta(days=3))
+    spark = _spark_with_loaded_trails(NOW - timedelta(days=45))
+
+    result = _load_trails(spark, s3, EMPTY_PAGE)
+
+    assert result["source_empty_since_utc"] == "2026-09-29T11:01:00Z"
+
+
+def test_the_run_stops_once_the_source_has_been_empty_for_30_days():
+    s3 = FakeS3()
+    _keep_pull(s3, NOW - timedelta(days=30))
+    spark = _spark_with_loaded_trails(NOW - timedelta(days=45))
+
+    with pytest.raises(ValueError, match="no GRCA trails since 2026-09-29T10:01:00Z"):
+        _load_trails(spark, s3, EMPTY_PAGE)
+    assert spark.written == {}
+
+
+def test_an_empty_source_before_any_trails_were_loaded_still_stops_the_run():
+    with pytest.raises(ValueError, match="found 0 lines"):
+        _load_trails(FakeSpark(), FakeS3(), EMPTY_PAGE)
+
+
+def test_a_renamed_trail_still_stops_the_run_when_trails_were_loaded_before():
+    renamed = [*TRAILS[1:4], {**TRAILS[0], "properties": {**TRAILS[0]["properties"]}}]
+    renamed[-1]["properties"]["TRLNAME"] = "Bright Angel Trail"
+    spark = _spark_with_loaded_trails(NOW - timedelta(days=40))
+
+    with pytest.raises(ValueError, match="Bright Angel: found 0 lines"):
+        _load_trails(spark, FakeS3(), _page(renamed))
