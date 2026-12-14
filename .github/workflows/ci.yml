@@ -128,7 +128,10 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: app/package-lock.json
-      - run: npm ci
+      # Checks each package's registry signature and, where it has one, its provenance.
+      - run: |
+          npm ci
+          npm audit signatures
       # Trivy skips development packages, and the build tools are all development packages.
       # npm audit cannot skip one advisory, so the gate reads its report: it fails on anything of
       # moderate severity or worse that is not listed with an unexpired date. If the audit cannot

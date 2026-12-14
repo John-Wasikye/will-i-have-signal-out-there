@@ -55,6 +55,12 @@ def test_no_major_version_is_proposed(update):
 
 
 @pytest.mark.parametrize("update", _updates(), ids=_name)
+def test_every_update_waits_7_days_after_its_release(update):
+    # A hijacked release is usually found and pulled within days; the wait keeps it out.
+    assert update["cooldown"] == {"default-days": 7}
+
+
+@pytest.mark.parametrize("update", _updates(), ids=_name)
 def test_groups_hold_only_minor_and_patch_updates(update):
     for group in update.get("groups", {}).values():
         assert set(group["update-types"]) == {"minor", "patch"}
