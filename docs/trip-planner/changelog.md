@@ -10,6 +10,11 @@ This file records two things: changes to the documents, and, once code exists, c
 
 ## Documents
 
+### Dec 14, 2026: trails kept when the NPS returns none (OQ-45)
+
+- From Dec 12, 2026 the NPS Public Trails service returned no trail for Grand Canyon, so `load_trails` failed three nights in a row and nothing after it ran. New open question OQ-45, answered by John: when the service returns no trail at all for the park, `load_trails_if_changed` keeps the trails loaded before and returns `source_empty_since_utc`; the empty pull is still kept in the raw bucket. The run stops once the source has been empty for 30 days (`TRAILS_EMPTY_LIMIT`), counted from the first pull kept after the last load. A rename or split still stops the run at once.
+- Design doc C3 and OQ-45, contract `nps_trails` 0.2.1.
+
 ### Dec 4, 2026: the orbit stream starts a new checkpoint
 
 - The lake's 7-day rule on `checkpoints/` deleted part of the `v2` checkpoint from Nov 26, 2026, and `find_changed_satellites` failed every night from Nov 27 to Dec 4. The rule is gone (platform ADR-0034), and the stream starts again at `.../<env>/v3/`. Contract `orbit_update_stream` 0.2.2 (approved by John, Dec 4, 2026) has the new path and links platform ADR-0034. `orbit_changed_satellite` has no rows for Nov 27 to Dec 4.
