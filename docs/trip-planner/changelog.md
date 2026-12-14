@@ -10,6 +10,11 @@ This file records two things: changes to the documents, and, once code exists, c
 
 ## Documents
 
+### Dec 14, 2026: trails kept when the NPS fails, with a nightly warning (OQ-45)
+
+- Later on Dec 14 the NPS service answered every query, for every park, with error 400, so the rerun failed again. John's answer to OQ-45 now covers errors too: when trails were loaded before and the service errors, cannot be reached or returns no trail for the park, `load_trails_if_changed` keeps the loaded trails, keeps the answer or the error text in the raw bucket (`.../fetched_at=<time>/error.json` with a manifest) and returns `source_problem`, `source_unavailable_since_utc` and `stand_in_until_utc`. The `load_trails` task then emails a warning through the run-alerts topic (`warn_if_standing_in`, `alerts.stand_in_alert`); no incident is filed. The 30-day limit (`TRAILS_UNAVAILABLE_LIMIT`) counts errors and empty answers together. This replaces the empty-only rule below and its result field `source_empty_since_utc`.
+- Design doc C3 and OQ-45, contract `nps_trails` 0.2.1 text.
+
 ### Dec 14, 2026: trails kept when the NPS returns none (OQ-45)
 
 - From Dec 12, 2026 the NPS Public Trails service returned no trail for Grand Canyon, so `load_trails` failed three nights in a row and nothing after it ran. New open question OQ-45, answered by John: when the service returns no trail at all for the park, `load_trails_if_changed` keeps the trails loaded before and returns `source_empty_since_utc`; the empty pull is still kept in the raw bucket. The run stops once the source has been empty for 30 days (`TRAILS_EMPTY_LIMIT`), counted from the first pull kept after the last load. A rename or split still stops the run at once.

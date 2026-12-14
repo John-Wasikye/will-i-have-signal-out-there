@@ -113,6 +113,26 @@ def unplanned_start_alert(reason: str, env: str) -> Alert:
     )
 
 
+def stand_in_alert(source: str, problem: str, since_utc: str, stops_utc: str, env: str) -> Alert:
+    """Build the warning for a run that used a kept copy because a slow-changing source failed.
+
+    The run goes on, so no task fails and no incident is filed; this email is how I hear about
+    it, once a night until the source is back or the run stops at ``stops_utc``.
+    """
+    _require_environment(env)
+    if len(problem) > MAX_ERROR_LENGTH:
+        problem = problem[: MAX_ERROR_LENGTH - 3] + "..."
+    return Alert(
+        subject=f"[{env}] {source} unavailable, the kept copy is in use",
+        message=(
+            f"{source} could not be read in the {env} environment: {problem}\n\n"
+            f"The nightly run used the copy loaded before and went on. The source has been "
+            f"unavailable since {since_utc}. If it still is at {stops_utc}, the run stops.\n\n"
+            "No incident was filed. This email comes once a night while the kept copy is in use."
+        ),
+    )
+
+
 def status_alert(status: Mapping, env: str) -> Alert | None:
     """Build the alert for a status.json document, or return None when every pipeline is ok."""
     _require_environment(env)

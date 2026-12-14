@@ -19,6 +19,7 @@ from alerts import (
     record_good_runs,
     report_status,
     send_alert,
+    stand_in_alert,
     status_alert,
     stop_alert,
     unplanned_start_alert,
@@ -256,3 +257,24 @@ def test_an_unplanned_start_gets_its_own_alert_not_the_nightly_one():
 def test_an_unplanned_start_alert_refuses_an_unknown_environment():
     with pytest.raises(ValueError):
         unplanned_start_alert("reason", "staging")
+
+
+def test_a_stand_in_alert_says_what_is_used_since_when_and_when_the_run_stops():
+    alert = stand_in_alert(
+        source="NPS trails",
+        problem="the service returned an error",
+        since_utc="2026-12-12T10:03:17Z",
+        stops_utc="2027-01-11T10:03:17Z",
+        env="live",
+    )
+
+    assert alert.subject == "[live] NPS trails unavailable, the kept copy is in use"
+    assert "the service returned an error" in alert.message
+    assert "since 2026-12-12T10:03:17Z" in alert.message
+    assert "2027-01-11T10:03:17Z" in alert.message
+    assert "No incident was filed" in alert.message
+
+
+def test_a_stand_in_alert_refuses_an_unknown_environment():
+    with pytest.raises(ValueError, match="dev or live"):
+        stand_in_alert(source="x", problem="y", since_utc="z", stops_utc="w", env="prod")
