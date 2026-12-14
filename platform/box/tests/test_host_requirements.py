@@ -58,3 +58,10 @@ def test_the_install_refuses_a_file_whose_hash_is_not_listed():
     pip_line = next(line for line in lines if "requirements-host.txt" in line)
 
     assert "--require-hashes" in pip_line
+
+
+def test_the_install_never_builds_a_host_package_from_source():
+    lines = INSTALL.read_text(encoding="utf-8").splitlines()
+    pip_line = next(line for line in lines if "requirements-host.txt" in line)
+
+    assert "--only-binary=:all:" in pip_line

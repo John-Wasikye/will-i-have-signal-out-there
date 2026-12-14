@@ -1,5 +1,13 @@
 # Changelog: Platform
 
+## Dec 14, 2026: site and box packages, and npm hardening
+
+- Dependabot's site group (#109: react-router-dom, vite, @vitejs/plugin-react, vitest, eslint, typescript-eslint, globals, @types/react) and box group (#117: idna, opentelemetry-api, python-slugify in the dbt environment; boto3 and botocore 1.44.20 on the host) come in unchanged, in one pull request with one Deploy and one reinstall. Every new version was published at least 7 days before. The site lock changes 46 entries; none has an install script. The five without provenance (eslint, @types/react, ignore, globals, source-map-js) were checked by hand: their npm commit matches the GitHub tag, apart from @types/react, which DefinitelyTyped publishes without tags.
+- Dependabot listed the source archive's hash beside the wheel's for boto3 and botocore. I kept the wheel hashes only, and the host install now also passes `--only-binary=:all:`, so pip never builds a host package from source.
+- `app/.npmrc` turns install scripts off (`ignore-scripts=true`); in Deploy, `npm ci` runs in a job that may ask AWS for a sign-in token. It also sets `min-release-age=7`, so a lock update takes only versions at least 7 days old.
+- CI and Deploy run `npm audit signatures` right after `npm ci`, so a package whose registry signature or provenance does not verify stops the job before any of its code runs in a build, lint or test.
+- Dependabot waits 7 days after a release before proposing it (`cooldown`), for Actions, the box's pip packages and the site's npm packages.
+
 ## Dec 10, 2026: the box's own packages are pinned with checksums
 
 - The database backup and the watchdog run on the box with its AWS role, outside the Airflow image. Their requirements pinned only boto3 and pyarrow, so every install took the newest dependencies boto3 allowed. On Dec 10 the reinstall took botocore 1.44.23, published 36 minutes earlier. I replaced it on the box with 1.44.16 (checked by its SHA-256) and restarted the watchdog.

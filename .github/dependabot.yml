@@ -2,7 +2,8 @@
 # Every pull request still goes through CI and my review, so nothing updates by itself.
 #
 # It proposes only minor and patch versions, grouped per folder and weekly, so each pull
-# request should pass CI on its own. Major versions break things (TypeScript 7, pyspark 4,
+# request should pass CI on its own. It waits 7 days after a release before proposing it: a
+# hijacked release is usually found and pulled within days. Major versions break things (TypeScript 7, pyspark 4,
 # duckdb 2), so they are planned work on their own branch.
 #
 # Not here, on purpose, and updated by hand on a normal branch. A Dependabot pull request gets
@@ -23,6 +24,8 @@ updates:
       - .github/actions/terraform-init/**
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -35,6 +38,8 @@ updates:
     directory: /platform/box
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -86,6 +91,8 @@ updates:
     directory: /app
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]

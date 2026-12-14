@@ -269,11 +269,22 @@ def test_the_site_audit_goes_through_the_gate_with_dated_exceptions():
     """npm audit cannot skip one advisory, so its report goes to the gate before lint runs."""
     steps = _load(WORKFLOWS / "ci.yml")["jobs"]["site"]["steps"]
     runs = [step.get("run", "") for step in steps]
-    (audit,) = [run for run in runs if "npm audit" in run]
+    (audit,) = [run for run in runs if "npm audit --json" in run]
     assert "npm audit --json" in audit
     assert "npm_audit_gate.py" in audit
     assert "npm-audit-exceptions.txt" in audit
     assert runs.index(audit) < runs.index("npm run lint")
+
+
+@pytest.mark.parametrize(
+    ("workflow", "job"), [("ci.yml", "site"), ("deploy-environment.yml", "deploy")]
+)
+def test_the_site_packages_are_checked_against_their_registry_signatures(workflow, job):
+    """Right after the install, before any package code runs in a build, lint or test step."""
+    steps = _load(WORKFLOWS / workflow)["jobs"][job]["steps"]
+    lines = [line.strip() for step in steps for line in step.get("run", "").splitlines()]
+    install = lines.index("npm ci")
+    assert lines[install + 1] == "npm audit signatures"
 
 
 def test_the_python_job_checks_the_formatting_too():
