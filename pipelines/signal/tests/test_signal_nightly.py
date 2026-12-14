@@ -6,18 +6,21 @@ come from the loader tests, so both test files use the same data.
 
 import hashlib
 import json
+import urllib.error
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
 from contract_diff import BreakingSchemaChange
 from orbit_ingest import CELESTRAK_STARLINK_URL
+from raw_store import FetchRefused
 from signal_nightly import (
     check_orbit_schema,
     load_orbits,
     load_trails_if_changed,
     pull_orbits,
     select_and_load_dtc,
+    warn_if_standing_in,
 )
 from test_orbit_ingest import RECORDS
 from test_trail_loader import TRAILS, _page
@@ -274,8 +277,11 @@ def test_trails_are_loaded_again_when_the_last_load_was_from_other_pages():
     assert "trail_point" in spark.written
 
 
-# In December 2026 the NPS service stopped returning any Grand Canyon trail (OQ-45).
+# In December 2026 the NPS service first returned no Grand Canyon trail, then only errors (OQ-45).
 EMPTY_PAGE = _page([])
+ERROR_PAGE = json.dumps(
+    {"error": {"code": 400, "message": "Unable to complete operation.", "details": []}}
+).encode()
 TRAILS_PREFIX = "signal/nps/trails/unitcode=GRCA"
 
 
@@ -312,7 +318,12 @@ def test_a_park_with_no_trails_in_the_source_keeps_the_trails_already_loaded():
 
     result = _load_trails(spark, s3, EMPTY_PAGE)
 
-    assert result == {"changed": False, "source_empty_since_utc": "2026-10-29T10:01:00Z"}
+    assert result == {
+        "changed": False,
+        "source_problem": "the service returned no trail for GRCA",
+        "source_unavailable_since_utc": "2026-10-29T10:01:00Z",
+        "stand_in_until_utc": "2026-11-28T10:01:00Z",
+    }
     assert spark.written == {}
     assert s3.objects[f"{TRAILS_PREFIX}/fetched_at=2026-10-29T10:01:00Z/page-000.json"] == (
         EMPTY_PAGE
@@ -328,7 +339,7 @@ def test_the_empty_source_is_counted_from_the_first_pull_kept_after_the_last_loa
 
     result = _load_trails(spark, s3, EMPTY_PAGE)
 
-    assert result["source_empty_since_utc"] == "2026-09-29T11:01:00Z"
+    assert result["source_unavailable_since_utc"] == "2026-09-29T11:01:00Z"
 
 
 def test_the_run_stops_once_the_source_has_been_empty_for_30_days():
@@ -353,3 +364,96 @@ def test_a_renamed_trail_still_stops_the_run_when_trails_were_loaded_before():
 
     with pytest.raises(ValueError, match="Bright Angel: found 0 lines"):
         _load_trails(spark, FakeS3(), _page(renamed))
+
+
+class FailingOpener:
+    def __call__(self, url, timeout):
+        raise urllib.error.URLError("timed out")
+
+
+def test_a_service_error_keeps_the_loaded_trails_and_keeps_the_error_as_evidence():
+    s3 = FakeS3()
+    spark = _spark_with_loaded_trails(NOW - timedelta(days=40))
+
+    result = _load_trails(spark, s3, ERROR_PAGE)
+
+    assert result["changed"] is False
+    assert result["source_problem"].startswith("GRCA: the service returned an error")
+    assert result["source_unavailable_since_utc"] == "2026-10-29T10:01:00Z"
+    assert spark.written == {}
+    folder = f"{TRAILS_PREFIX}/fetched_at=2026-10-29T10:01:00Z"
+    evidence = json.loads(s3.objects[f"{folder}/error.json"])
+    assert evidence["error"].startswith("GRCA: the service returned an error")
+    assert f"{folder}/error.manifest.json" in s3.objects
+
+
+def test_a_service_that_cannot_be_reached_keeps_the_loaded_trails():
+    s3 = FakeS3()
+    spark = _spark_with_loaded_trails(NOW - timedelta(days=40))
+
+    result = load_trails_if_changed(
+        spark,
+        s3,
+        "raw",
+        RUN_DATE,
+        contracts_dir=CONTRACTS,
+        namespace=NAMESPACE,
+        now_utc=NOW,
+        opener=FailingOpener(),
+    )
+
+    assert result["changed"] is False
+    assert "timed out" in result["source_problem"]
+
+
+def test_errors_and_empty_answers_count_toward_the_same_30_days():
+    s3 = FakeS3()
+    _keep_pull(s3, NOW - timedelta(days=30))
+    spark = _spark_with_loaded_trails(NOW - timedelta(days=45))
+
+    with pytest.raises(ValueError, match="no GRCA trails since 2026-09-29T10:01:00Z"):
+        _load_trails(spark, s3, ERROR_PAGE)
+
+
+def test_a_service_error_before_any_trails_were_loaded_still_stops_the_run():
+    s3 = FakeS3()
+
+    with pytest.raises(FetchRefused, match="the service returned an error"):
+        _load_trails(FakeSpark(), s3, ERROR_PAGE)
+    assert s3.objects == {}
+
+
+class FakeSns:
+    def __init__(self):
+        self.published = []
+
+    def publish(self, **kwargs):
+        self.published.append(kwargs)
+
+
+TOPIC = "arn:aws:sns:us-east-1:123456789012:portfolio-dev-run-alerts"
+
+
+def test_a_run_that_stands_in_for_the_trails_sends_one_warning_email():
+    sns = FakeSns()
+    result = {
+        "changed": False,
+        "source_problem": "the service returned no trail for GRCA",
+        "source_unavailable_since_utc": "2026-12-12T10:03:17Z",
+        "stand_in_until_utc": "2027-01-11T10:03:17Z",
+    }
+
+    warn_if_standing_in(result, sns, TOPIC, "live")
+
+    assert len(sns.published) == 1
+    assert sns.published[0]["Subject"].startswith("[live] NPS trails unavailable")
+    assert "2027-01-11T10:03:17Z" in sns.published[0]["Message"]
+
+
+def test_a_normal_trail_result_sends_no_email():
+    sns = FakeSns()
+
+    warn_if_standing_in({"changed": False}, sns, TOPIC, "live")
+    warn_if_standing_in({"changed": True, "nps_trail_line": 3}, sns, TOPIC, "live")
+
+    assert sns.published == []

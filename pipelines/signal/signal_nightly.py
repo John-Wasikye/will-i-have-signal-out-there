@@ -36,6 +36,7 @@ from dataclasses import fields
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from alerts import send_alert, stand_in_alert
 from dtc_selector import disagreement_rows, satellite_rows, select_dtc_satellites
 from elevation_source import (
     MANIFEST_PREFIX,
@@ -92,7 +93,7 @@ from orbit_ingest import (
     store_raw,
 )
 from orbit_stream import publish_element_sets, run_orbit_stream
-from raw_store import latest_manifest, read_raw
+from raw_store import FetchRefused, RawFile, latest_manifest, read_raw, write_raw
 from report_copy import (
     cell_day_rows,
     copy_marker,
@@ -126,11 +127,12 @@ from trail_loader import (
     store_trail_pages,
     trail_line_rows,
     trail_point_rows,
+    trail_query_url,
 )
 from trail_loader import RAW_PREFIX as TRAILS_RAW_PREFIX
 
-# How long the trails already loaded stand in for a source that returns none for the park (OQ-45).
-TRAILS_EMPTY_LIMIT = timedelta(days=30)
+# How long the trails already loaded stand in for a source that fails or returns none (OQ-45).
+TRAILS_UNAVAILABLE_LIMIT = timedelta(days=30)
 # Tiles reach 1 km past the horizon range, so no ray from a point near a tile edge runs off them.
 TILE_MARGIN_M = 1_000
 # Kept beside, not under, the OpenCelliD files, so the file listing never reads it as a manifest.
@@ -247,15 +249,23 @@ def load_trails_if_changed(
     ``nps_trail_line``, not with the last pull kept in S3: a pull that was kept but never loaded
     must still be loaded. Returns ``{"changed": False}``, or the row count of each table.
 
-    When the service returns no trail at all for the park and trails were loaded before, the
-    loaded trails stay in use and the pull is kept as evidence (OQ-45). The empty spell counts
-    from the first pull kept after the last load; after ``TRAILS_EMPTY_LIMIT`` the run stops.
-    Lines that come back but do not match still stop the run at once.
+    When trails were loaded before and the service answers with an error, cannot be reached, or
+    returns no trail at all for the park, the loaded trails stay in use and the answer is kept as
+    evidence (OQ-45). The result then names the problem and how long the stand-in lasts; the
+    task emails a warning. The spell counts from the first pull or error kept after the last
+    load; after ``TRAILS_UNAVAILABLE_LIMIT`` the run stops. Lines that come back but do not match
+    still stop the run at once.
     """
     contracts = Path(contracts_dir)
-    pages = fetch_trail_pages(PHASE_A_UNIT_CODE, now_utc=now_utc, opener=opener)
-    page_hashes = {hashlib.sha256(page.body).hexdigest() for page in pages}
     trail_table = f"{CATALOG_NAME}.{namespace}.nps_trail_line"
+    try:
+        pages = fetch_trail_pages(PHASE_A_UNIT_CODE, now_utc=now_utc, opener=opener)
+    except (FetchRefused, OSError) as error:
+        if not spark.catalog.tableExists(trail_table):
+            raise
+        _keep_trail_error(s3, raw_bucket, error, now_utc)
+        return _stand_in_for_trails(s3, raw_bucket, spark, trail_table, now_utc, str(error))
+    page_hashes = {hashlib.sha256(page.body).hexdigest() for page in pages}
     if page_hashes == _loaded_hashes(spark, trail_table):
         return {"changed": False}
 
@@ -266,15 +276,9 @@ def load_trails_if_changed(
         for line in parse_trail_geojson(page.body, contracts / "nps_trails.yaml"):
             page_of_line[line.trail_line_id] = number
             lines.append(line)
-    if not lines:
-        empty_since = _trails_empty_since(s3, raw_bucket, spark, trail_table)
-        if empty_since is not None:
-            if now_utc - empty_since >= TRAILS_EMPTY_LIMIT:
-                raise ValueError(
-                    f"no {PHASE_A_UNIT_CODE} trails since {format_utc(empty_since)}; the trails "
-                    f"loaded before stand in for {TRAILS_EMPTY_LIMIT.days} days at most (OQ-45)"
-                )
-            return {"changed": False, "source_empty_since_utc": format_utc(empty_since)}
+    if not lines and spark.catalog.tableExists(trail_table):
+        problem = f"the service returned no trail for {PHASE_A_UNIT_CODE}"
+        return _stand_in_for_trails(s3, raw_bucket, spark, trail_table, now_utc, problem)
     selected = select_trails(lines, PHASE_A_TRAILS)
     line_rows = [
         row
@@ -675,13 +679,58 @@ def _loaded_hashes(spark, table: str) -> set[str]:  # noqa: ANN001
     return {row["content_sha256"] for row in spark.sql(query).collect()}
 
 
-def _trails_empty_since(s3, raw_bucket: str, spark, table: str) -> datetime | None:  # noqa: ANN001
-    """Return the fetch time of the first trail pull kept after the last load, or None.
+def warn_if_standing_in(result: dict, sns, topic_arn: str, env: str) -> None:  # noqa: ANN001
+    """Email a warning when ``load_trails_if_changed`` kept the loaded trails for the source.
 
-    None means no trails were ever loaded, so there is nothing to stand in for the source.
+    ``sns`` is a boto3 SNS client.
     """
-    if not spark.catalog.tableExists(table):
-        return None
+    if "source_unavailable_since_utc" not in result:
+        return
+    alert = stand_in_alert(
+        source="NPS trails",
+        problem=result["source_problem"],
+        since_utc=result["source_unavailable_since_utc"],
+        stops_utc=result["stand_in_until_utc"],
+        env=env,
+    )
+    send_alert(sns, topic_arn, alert)
+
+
+def _keep_trail_error(s3, raw_bucket: str, error: Exception, now_utc: datetime) -> dict:  # noqa: ANN001
+    """Keep a failed trail pull as evidence, beside the pages a good pull would have kept."""
+    url = trail_query_url(PHASE_A_UNIT_CODE, 0)
+    body = json.dumps({"source_url": url, "error": str(error)}).encode()
+    folder = f"{TRAILS_RAW_PREFIX}/unitcode={PHASE_A_UNIT_CODE}/fetched_at={format_utc(now_utc)}"
+    raw = RawFile(body=body, url=url, fetched_at=now_utc)
+    return write_raw(s3, raw_bucket, f"{folder}/error.json", f"{folder}/error.manifest.json", raw)
+
+
+def _stand_in_for_trails(
+    s3,  # noqa: ANN001, a boto3 S3 client
+    raw_bucket: str,
+    spark,  # noqa: ANN001, a pyspark SparkSession
+    table: str,
+    now_utc: datetime,
+    problem: str,
+) -> dict:
+    """Return the result of a run that keeps the loaded trails, or stop at the limit."""
+    since = _trails_unavailable_since(s3, raw_bucket, spark, table)
+    until = since + TRAILS_UNAVAILABLE_LIMIT
+    if now_utc >= until:
+        raise ValueError(
+            f"no {PHASE_A_UNIT_CODE} trails since {format_utc(since)}; the trails loaded before "
+            f"stand in for {TRAILS_UNAVAILABLE_LIMIT.days} days at most (OQ-45). Last: {problem}"
+        )
+    return {
+        "changed": False,
+        "source_problem": problem,
+        "source_unavailable_since_utc": format_utc(since),
+        "stand_in_until_utc": format_utc(until),
+    }
+
+
+def _trails_unavailable_since(s3, raw_bucket: str, spark, table: str) -> datetime:  # noqa: ANN001
+    """Return the fetch time of the first trail pull or error kept after the last load."""
     query = (
         f"SELECT unix_timestamp(MAX(fetched_at_utc)) AS newest FROM {table} "
         f"WHERE run_date = (SELECT MAX(run_date) FROM {table})"

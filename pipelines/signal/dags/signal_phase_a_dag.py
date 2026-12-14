@@ -164,10 +164,14 @@ def signal_phase_a_nightly():
 
     @task
     def load_trails(dag_run=None, data_interval_end: datetime | None = None) -> dict:  # noqa: ANN001
-        """Pull the NPS trails and load them if the pages changed since the last load."""
+        """Pull the NPS trails and load them if the pages changed since the last load.
+
+        When the loaded trails stand in for an unavailable source, the run goes on and I get a
+        warning email (OQ-45).
+        """
         spark = build_spark_session("signal_load_trails", WAREHOUSE, use_glue=USE_GLUE)
         try:
-            return signal_nightly.load_trails_if_changed(
+            result = signal_nightly.load_trails_if_changed(
                 spark,
                 aws_client("s3"),
                 os.environ["PLATFORM_RAW_BUCKET"],
@@ -178,6 +182,13 @@ def signal_phase_a_nightly():
             )
         finally:
             spark.stop()
+        signal_nightly.warn_if_standing_in(
+            result,
+            aws_client("sns"),
+            os.environ["PLATFORM_ALERT_TOPIC_ARN"],
+            os.environ["PLATFORM_ENV"],
+        )
+        return result
 
     @task
     def compute_horizons(dag_run=None, data_interval_end: datetime | None = None) -> dict:  # noqa: ANN001
