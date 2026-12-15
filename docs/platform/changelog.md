@@ -1,5 +1,11 @@
 # Changelog: Platform
 
+## Dec 14, 2026: dev has no session box
+
+- The `session_box` module has a new `enabled` setting (default on). Off creates nothing: no instance, security group, schedules or idle alarm. Dev sets it off: nothing was ever installed on the dev box, and a stopped box still pays for its 50 GB disk, about $4 a month, plus $0.10 for its alarm.
+- Making the resources optional added an index to their addresses, so `moved` blocks map each old address to the new one. Live keeps its box with no change.
+- The cost tables said the disk was billed "while running" at $0.55; a stopped box keeps its disk, so the live box's disk is $4.00 a month.
+
 ## Dec 14, 2026: site and box packages, and npm hardening
 
 - Dependabot's site group (#109: react-router-dom, vite, @vitejs/plugin-react, vitest, eslint, typescript-eslint, globals, @types/react) and box group (#117: idna, opentelemetry-api, python-slugify in the dbt environment; boto3 and botocore 1.44.20 on the host) come in unchanged, in one pull request with one Deploy and one reinstall. Every new version was published at least 7 days before. The site lock changes 46 entries; none has an install script. The five without provenance (eslint, @types/react, ignore, globals, source-map-js) were checked by hand: their npm commit matches the GitHub tag, apart from @types/react, which DefinitelyTyped publishes without tags.
