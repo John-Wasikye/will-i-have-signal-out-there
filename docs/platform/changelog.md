@@ -1,5 +1,9 @@
 # Changelog: Platform
 
+## Dec 15, 2026: CI's Spark tests use the image's jars
+
+- Two Spark test files start Spark the way the pipelines do, and outside the image that made Spark download the Iceberg jar from Maven Central at test time, with no retry; it failed the job on Nov 13 and Dec 10, 2026. The Spark job now restores the 8 pinned jars from the same cache as the image build (fetching any missing one with retries and a SHA-1 check), copies them into PySpark's jars folder and sets `SPARK_JARS_IN_IMAGE=1`, as the image does. The tests now run on the exact jars the box runs.
+
 ## Dec 14, 2026: dev has no session box
 
 - The `session_box` module has a new `enabled` setting (default on). Off creates nothing: no instance, security group, schedules or idle alarm. Dev sets it off: nothing was ever installed on the dev box, and a stopped box still pays for its 50 GB disk, about $4 a month, plus $0.10 for its alarm.

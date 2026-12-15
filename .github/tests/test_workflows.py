@@ -226,6 +226,37 @@ def test_the_image_build_takes_the_spark_jars_from_the_cache_then_the_fetch_scri
     assert "platform/box/spark-jars" in steps[fetch]["run"]
 
 
+def test_the_spark_tests_use_the_image_jars_from_the_cache_not_a_download_at_test_time(deploy):
+    """Spark's own download of Iceberg from Maven Central failed CI on Nov 13 and Dec 10, 2026.
+
+    The Spark job takes the same 8 pinned jars as the image, from the same cache, puts them where
+    the image puts them, and tells Spark not to download any.
+    """
+    ci = _load(WORKFLOWS / "ci.yml")
+    steps = ci["jobs"]["spark"]["steps"]
+    image_cache = next(
+        s
+        for s in ci["jobs"]["box-image"]["steps"]
+        if s.get("uses", "").startswith("actions/cache@")
+    )
+    cache = next(
+        (i for i, s in enumerate(steps) if s.get("uses", "").startswith("actions/cache@")), None
+    )
+    fetch = next(
+        (i for i, s in enumerate(steps) if "fetch_spark_jars.sh" in s.get("run", "")), None
+    )
+    copy = next((i for i, s in enumerate(steps) if "pyspark.__file__" in s.get("run", "")), None)
+    tests = next(i for i, s in enumerate(steps) if "pytest" in s.get("run", ""))
+
+    assert cache is not None and fetch is not None and copy is not None
+    assert steps[cache]["uses"] == CACHE_ACTION
+    assert steps[cache]["with"] == image_cache["with"]
+    assert cache < fetch < copy < tests
+    assert "platform/box/spark-jars" in steps[fetch]["run"]
+    assert "platform/box/spark-jars" in steps[copy]["run"]
+    assert str(steps[tests].get("env", {}).get("SPARK_JARS_IN_IMAGE")) == "1"
+
+
 def test_dev_is_deployed_first_and_live_only_after_dev(deploy):
     jobs = deploy["jobs"]
     assert jobs["dev"]["needs"] == "image"
