@@ -53,11 +53,26 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies
         run: python -m pip install -e ".[dev,spark]"
+      # The same 8 pinned jars as the Airflow image, from the same cache, so the tests run on the
+      # jars the box runs and Spark downloads nothing at test time. Its own download of Iceberg
+      # from Maven Central, with no retry, failed this job on Nov 13 and Dec 10, 2026.
+      - name: Restore the Spark jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: platform/box/spark-jars
+          key: spark-jars-${{ hashFiles('platform/box/spark-jars.txt') }}
+      - name: Fetch any missing Spark jar
+        run: bash platform/box/fetch_spark_jars.sh platform/box/spark-jars
+      - name: Put the jars where Spark loads them, as the image does
+        run: |
+          spark_jars="$(python -c 'import os, pyspark; print(os.path.join(os.path.dirname(pyspark.__file__), "jars"))')"
+          cp platform/box/spark-jars/*.jar "${spark_jars}/"
       - name: Run the Spark job, maintenance, the lake writer, the horizons and the windows on real Spark
         # Spark's Python workers import the job code by name, so they need the same search path
         # the Airflow image sets (platform/box/Dockerfile.airflow).
         env:
           PYTHONPATH: ${{ github.workspace }}/pipelines/platform/publish:${{ github.workspace }}/pipelines/platform/spark:${{ github.workspace }}/pipelines/signal
+          SPARK_JARS_IN_IMAGE: "1"
         run: >-
           pytest -v
           pipelines/platform/tests/test_spark_integration.py
