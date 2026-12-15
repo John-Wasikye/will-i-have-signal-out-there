@@ -28,7 +28,8 @@ from terrain_horizon import (
 )
 from trail_loader import TrailPoint
 
-REAL_TILE_DIR = Path.home() / "AppData" / "Local" / "Temp" / "p1-checks" / "copernicus"
+REAL_TILE_DIR = Path.home() / "p1-checks" / "copernicus"
+HAS_REAL_TILES = any(REAL_TILE_DIR.glob("*.tif"))
 NO_REAL_TILES = "real Copernicus tiles are only on John's laptop"
 
 # A made-up 0.4 by 0.4 degree area around the observer, cells of 0.001 degrees (about 90 m
@@ -206,7 +207,7 @@ def test_validate_horizon_needs_36_angles() -> None:
     assert validate_horizon(profile([0.0] * 35)) == ["expected 36 angles, got 35"]
 
 
-@pytest.mark.skipif(not REAL_TILE_DIR.exists(), reason=NO_REAL_TILES)
+@pytest.mark.skipif(not HAS_REAL_TILES, reason=NO_REAL_TILES)
 def test_ac_1a_2_canyon_floor_horizon_is_at_least_5_degrees_higher_than_the_rim() -> None:
     real = load_elevation_tiles(sorted(REAL_TILE_DIR.glob("*.tif")))
     rim = [

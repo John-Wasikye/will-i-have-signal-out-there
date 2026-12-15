@@ -15,7 +15,8 @@ import pytest
 from geotiff import ElevationGrid, UnsupportedTiff, read_elevation_grid
 
 # Where the first-run check left the four park tiles on John's laptop. CI does not have them.
-REAL_TILE_DIR = Path.home() / "AppData" / "Local" / "Temp" / "p1-checks" / "copernicus"
+REAL_TILE_DIR = Path.home() / "p1-checks" / "copernicus"
+HAS_REAL_TILES = any(REAL_TILE_DIR.glob("*.tif"))
 NO_REAL_TILES = "real Copernicus tiles are only on John's laptop"
 
 
@@ -192,7 +193,7 @@ def test_grid_can_be_built_in_memory_for_tests() -> None:
     assert grid.elevation_at(np.array([0.5]), np.array([0.5]))[0] == 0.0
 
 
-@pytest.mark.skipif(not REAL_TILE_DIR.exists(), reason=NO_REAL_TILES)
+@pytest.mark.skipif(not HAS_REAL_TILES, reason=NO_REAL_TILES)
 def test_real_tiles_give_the_published_heights() -> None:
     grid = read_elevation_grid(REAL_TILE_DIR / "N36_00_W113_00.tif")
 
