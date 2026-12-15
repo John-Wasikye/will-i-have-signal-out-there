@@ -16,6 +16,8 @@ data "aws_subnet" "box" {
 # nothing in: I reach the box through Session Manager, which needs no open port. The rules are
 # written here, so an inbound rule added by hand is removed by the next apply.
 resource "aws_security_group" "box" {
+  count = var.enabled ? 1 : 0
+
   name        = local.name
   description = "The ${var.env} session box: no inbound traffic, any outbound."
   vpc_id      = data.aws_subnet.box.vpc_id
@@ -33,10 +35,12 @@ resource "aws_security_group" "box" {
 }
 
 resource "aws_instance" "box_on_demand" {
+  count = var.enabled ? 1 : 0
+
   ami                         = var.ami_id
   instance_type               = var.instance_type
   subnet_id                   = var.subnet_id
-  vpc_security_group_ids      = concat([aws_security_group.box.id], var.security_group_ids)
+  vpc_security_group_ids      = concat([aws_security_group.box[0].id], var.security_group_ids)
   iam_instance_profile        = var.instance_profile_name
   associate_public_ip_address = true # No NAT gateway, so the box needs a public address to pull images.
 
@@ -97,6 +101,8 @@ resource "aws_instance" "box_on_demand" {
 
 # Starts the box at 10:00 UTC every night (3 a.m. Arizona, 6 a.m. US Eastern).
 resource "aws_scheduler_schedule" "start" {
+  count = var.enabled ? 1 : 0
+
   name                         = "${local.name}-start"
   description                  = "Starts the session box for the nightly pipeline run."
   schedule_expression          = "cron(0 10 * * ? *)"
@@ -110,7 +116,7 @@ resource "aws_scheduler_schedule" "start" {
   target {
     arn      = "arn:aws:scheduler:::aws-sdk:ec2:startInstances"
     role_arn = var.scheduler_role_arn
-    input    = jsonencode({ InstanceIds = [aws_instance.box_on_demand.id] })
+    input    = jsonencode({ InstanceIds = [aws_instance.box_on_demand[0].id] })
 
     # With no capacity the start fails (rare on demand, common on spot before ADR-0033). The
     # default policy retries for 24 hours, which once started the box at 15:41 UTC, after the
@@ -126,6 +132,8 @@ resource "aws_scheduler_schedule" "start" {
 # Hard stop four hours after the 10:00 UTC start. It is the session limit: even if the
 # pipelines hang, the box stops at 14:00 UTC.
 resource "aws_scheduler_schedule" "hard_stop" {
+  count = var.enabled ? 1 : 0
+
   name                         = "${local.name}-hard-stop"
   description                  = "Stops the session box four hours after its start, whatever the pipelines are doing."
   schedule_expression          = "cron(0 14 * * ? *)"
@@ -139,7 +147,7 @@ resource "aws_scheduler_schedule" "hard_stop" {
   target {
     arn      = "arn:aws:scheduler:::aws-sdk:ec2:stopInstances"
     role_arn = var.scheduler_role_arn
-    input    = jsonencode({ InstanceIds = [aws_instance.box_on_demand.id] })
+    input    = jsonencode({ InstanceIds = [aws_instance.box_on_demand[0].id] })
   }
 }
 
@@ -150,6 +158,8 @@ resource "aws_scheduler_schedule" "hard_stop" {
 # leaves the alarm waiting (INSUFFICIENT_DATA) rather than already in ALARM. After the next
 # boot, idle periods then move it into ALARM, and that move stops the box.
 resource "aws_cloudwatch_metric_alarm" "idle" {
+  count = var.enabled ? 1 : 0
+
   alarm_name          = "${local.name}-idle"
   alarm_description   = "Stops the session box when it has been idle. Budget alerts lag, so this is a real cost guard."
   namespace           = "AWS/EC2"
@@ -163,6 +173,34 @@ resource "aws_cloudwatch_metric_alarm" "idle" {
   alarm_actions       = ["arn:aws:automate:${data.aws_region.current.name}:ec2:stop"]
 
   dimensions = {
-    InstanceId = aws_instance.box_on_demand.id
+    InstanceId = aws_instance.box_on_demand[0].id
   }
+}
+
+# The resources above became optional (var.enabled) on 2026-12-14, which adds an index to their
+# addresses. These blocks tell Terraform each one is the same resource under its new address, so
+# an environment that keeps its box sees no change instead of a destroy and create.
+moved {
+  from = aws_security_group.box
+  to   = aws_security_group.box[0]
+}
+
+moved {
+  from = aws_instance.box_on_demand
+  to   = aws_instance.box_on_demand[0]
+}
+
+moved {
+  from = aws_scheduler_schedule.start
+  to   = aws_scheduler_schedule.start[0]
+}
+
+moved {
+  from = aws_scheduler_schedule.hard_stop
+  to   = aws_scheduler_schedule.hard_stop[0]
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.idle
+  to   = aws_cloudwatch_metric_alarm.idle[0]
 }

@@ -81,7 +81,10 @@ module "session_box" {
   security_group_ids    = var.box_security_group_ids
   instance_profile_name = module.box_iam.instance_profile_name
   scheduler_role_arn    = module.box_iam.scheduler_role_arn
-  schedule_enabled      = false
+
+  # Dev has no box (2026-12-14): nothing was ever installed there, and a stopped box still pays
+  # for its 50 GB disk, about $4 a month. Set true to build a fresh one, then install it.
+  enabled = false
 }
 
 module "site" {

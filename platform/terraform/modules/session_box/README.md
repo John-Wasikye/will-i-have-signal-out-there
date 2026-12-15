@@ -17,12 +17,14 @@ What the module does not do: it does not install k3s, Airflow or Spark; `platfor
 - **On demand, not spot.** From Nov 10, 2026 AWS reclaimed the spot box or had no spot capacity on most nights, and its capacity score for `t4g.2xlarge` was 1 out of 10 in every us-east-1 zone. The nightly run is short, so on demand costs little more (platform ADR-0033). AWS cannot turn a spot instance into an on-demand one, so I renamed the resource from `box`, which makes Terraform replace the old spot box.
 - **The idle threshold is a placeholder.** The default is 5 percent average CPU for 6 five-minute periods. I will replace it after measuring the real box (open question OQ-P02).
 - **Public address, no NAT gateway.** The box pulls its images from the internet, and a NAT gateway would cost more than the box does.
+- **A switch for the whole box.** `enabled = false` creates nothing: no instance, security group, schedules or alarm. Dev uses it since Dec 14, 2026, because nothing was ever installed there and a stopped box still pays for its disk. Making the resources optional added an index to their addresses, so `moved` blocks tell Terraform that live's existing box is the same resource and keeps it.
 - **IMDSv2 required.** A container on the box cannot read the instance's credentials through the old metadata endpoint.
 
 ## Inputs
 
 | Name | Type | Default | Description |
 |---|---|---|---|
+| `enabled` | bool | `true` | Whether the environment has a box at all. Off creates nothing. Dev sets it off. |
 | `env` | string | none | `dev` or `live`. |
 | `instance_type` | string | `t4g.2xlarge` | `t4g.2xlarge` or `m7g.2xlarge`. |
 | `ami_id` | string | none | An arm64 image. Check its manifest before the first use. |
@@ -30,7 +32,7 @@ What the module does not do: it does not install k3s, Airflow or Spark; `platfor
 | `security_group_ids` | list(string) | `[]` | Extra groups on top of the box's own. Usually empty. |
 | `instance_profile_name` | string | none | Instance profile with read access to Parameter Store and to the box's buckets. |
 | `scheduler_role_arn` | string | none | Role that the scheduler assumes to start and stop the box. The `box_iam` module creates it. |
-| `schedule_enabled` | bool | `true` | Whether the box starts by itself every night. I turn it off in dev. The hard stop stays on either way. |
+| `schedule_enabled` | bool | `true` | Whether the box starts by itself every night. The hard stop stays on either way. |
 | `root_volume_gb` | number | 50 | Root disk size. Project data is never stored here. |
 | `idle_cpu_percent` | number | 5 | Placeholder idle threshold. |
 | `idle_evaluation_periods` | number | 6 | Placeholder number of idle periods before the stop. |
@@ -39,5 +41,5 @@ What the module does not do: it does not install k3s, Airflow or Spark; `platfor
 
 | Name | Description |
 |---|---|
-| `instance_id` | ID of the session box. |
-| `idle_alarm_name` | Name of the idle alarm. |
+| `instance_id` | ID of the session box, or null when `enabled` is off. |
+| `idle_alarm_name` | Name of the idle alarm, or null when `enabled` is off. |

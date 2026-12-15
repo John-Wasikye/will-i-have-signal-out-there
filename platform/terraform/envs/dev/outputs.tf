@@ -19,7 +19,7 @@ output "pipeline_role_arns" {
 }
 
 output "session_box_instance_id" {
-  description = "ID of the session box."
+  description = "ID of the session box. Null: dev has no box (enabled = false in main.tf)."
   value       = module.session_box.instance_id
 }
 

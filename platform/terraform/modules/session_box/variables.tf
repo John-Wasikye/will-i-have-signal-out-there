@@ -68,3 +68,9 @@ variable "idle_evaluation_periods" {
   type        = number
   default     = 6
 }
+
+variable "enabled" {
+  description = "Whether the environment has a box. Off creates nothing, not even a stopped box, whose disk would still be billed."
+  type        = bool
+  default     = true
+}
