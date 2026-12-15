@@ -64,7 +64,7 @@ Estimates are from public price pages as of Oct 8, 2026. They are rechecked befo
 |---|---|---|---|
 | Session box, `t4g.2xlarge`, about 70 hours a month | $5.40 to $9.70 | $18.82 | 4-hour session limit; idle shutdown |
 | Heavy batch on `m7g.2xlarge`, about 30 hours a month | $4.80 to $6.20 | $9.79 | Same limits |
-| Disk, 50 GB gp3 while running | $0.55 | $0.55 | Disk size fixed in Terraform |
+| Disk, 50 GB gp3, billed all month (live box only) | $4.00 | $4.00 | Disk size fixed in Terraform; dev has no box |
 | S3 storage, up to about 150 GB by Phase C (far less early on) | Up to $3.45 | Up to $3.45 | Clean-up rules (section 6); size alarm |
 | Fargate ingest tasks | About $1 | About $1 | Fixed schedule |
 | Public IPv4 while running | $0.50 | $0.50 | Only while the box runs |
@@ -73,6 +73,8 @@ Estimates are from public price pages as of Oct 8, 2026. They are rechecked befo
 | Snowflake after the trial | Up to $6 | Up to $6 | 3 credits a month; query time limit |
 | Model API, cheapest model only | $5 to $10 | $5 | $10 a month spend limit; daily question cap; token limit per answer |
 | All in, normal month | About $23 to $46 | About $48 to $51 | Under $50 a month |
+
+The disk row said "while running" at $0.55 until Dec 14, 2026. A stopped box keeps its disk, so the live box's 50 GB is billed all month: $4.00. The totals above were estimated before that correction; measured spend is far lower (see below). Dev has had no box since Dec 14, 2026, so it pays for no disk.
 
 Since Nov 13, 2026 the session box runs on demand ([platform ADR-0033](../platform/adrs/0033-session-box-on-demand.md)), so the On-demand column applies to the box. The on-demand nightly cell said $2 to $3.35 until then; 22 hours at $0.2688 is $5.91. Measured use from Oct 14 to Nov 13, 2026 was about 13 box hours, and the whole AWS bill for those 30 days was $4.74.
 
