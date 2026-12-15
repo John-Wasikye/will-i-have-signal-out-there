@@ -10,6 +10,11 @@ This file records two things: changes to the documents, and, once code exists, c
 
 ## Documents
 
+### Dec 15, 2026: a point shows its oldest FCC release
+
+- `int_trail_point_coverage` took `max(fcc_release)` as text, so J25 (June 2025) sorted above D25 (December 2025). A point covered by two technologies now shows the oldest of their releases, ordered by year and then month, because its coverage is only as current as that file. This matches the trail API's `coverage_sources`, which already reports the oldest. All live files are J26, so the published data does not change today.
+- The two terrain tests that read the real Copernicus tiles look in `p1-checks/copernicus` in my home folder, which replaced the Windows temp folder, and skip when it holds no tiles.
+
 ### Dec 14, 2026: trails kept when the NPS fails, with a nightly warning (OQ-45)
 
 - Later on Dec 14 the NPS service answered every query, for every park, with error 400, so the rerun failed again. John's answer to OQ-45 now covers errors too: when trails were loaded before and the service errors, cannot be reached or returns no trail for the park, `load_trails_if_changed` keeps the loaded trails, keeps the answer or the error text in the raw bucket (`.../fetched_at=<time>/error.json` with a manifest) and returns `source_problem`, `source_unavailable_since_utc` and `stand_in_until_utc`. The `load_trails` task then emails a warning through the run-alerts topic (`warn_if_standing_in`, `alerts.stand_in_alert`); no incident is filed. The 30-day limit (`TRAILS_UNAVAILABLE_LIMIT`) counts errors and empty answers together. This replaces the empty-only rule below and its result field `source_empty_since_utc`.
