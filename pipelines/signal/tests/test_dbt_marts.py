@@ -151,10 +151,15 @@ def _write(input_dir: Path, table: str, rows: list[dict], schema: pa.Schema) -> 
     pq.write_table(pa.Table.from_pylist(rows, schema=schema), folder / "part-0.parquet")
 
 
-def _build(tmp_path: Path, windows: list[dict], reports: list[dict] | None = None) -> Path:
+def _build(
+    tmp_path: Path,
+    windows: list[dict],
+    reports: list[dict] | None = None,
+    coverage: list[dict] | None = None,
+) -> Path:
     input_dir, output_dir = tmp_path / "input", tmp_path / "marts"
     _write(input_dir, "trail_point", POINTS, POINT_SCHEMA)
-    _write(input_dir, "trail_point_coverage", COVERAGE, COVERAGE_SCHEMA)
+    _write(input_dir, "trail_point_coverage", coverage or COVERAGE, COVERAGE_SCHEMA)
     _write(input_dir, "satellite_window", windows, WINDOW_SCHEMA)
     _write(input_dir, "signal_report", reports or [], REPORT_SCHEMA)
     run_dbt(
@@ -290,6 +295,22 @@ def test_coverage_fact_has_one_row_per_point_and_carrier_covered_by_any_technolo
     assert rows["grca-bright-angel-00001"]["covered"] is False
     assert rows["grca-bright-angel-00000"]["fcc_release"] == "J25"
     assert rows["grca-bright-angel-00000"]["loaded_at_utc"] == LOADED_AT
+
+
+@pytest.mark.parametrize(
+    ("lte_release", "nr_release", "oldest"),
+    [("J26", "D25", "D25"), ("D25", "J25", "J25")],
+)
+def test_a_point_covered_by_two_releases_shows_the_oldest(
+    tmp_path, lte_release, nr_release, oldest
+):
+    # A point's coverage is only as current as its oldest file. Release codes are a month letter
+    # (J June, D December) and a year, so they do not sort as text.
+    releases = {"4G LTE": lte_release, "5G NR": nr_release}
+    coverage = [{**row, "release": releases[row["technology"]]} for row in COVERAGE]
+    marts = _build(tmp_path, [WINDOW], coverage=coverage)
+    rows = {row["trail_point_id"]: row for row in _rows(marts, "fct_trail_point_coverage")}
+    assert rows["grca-bright-angel-00000"]["fcc_release"] == oldest
 
 
 def test_trail_point_dimension_carries_the_cell_each_point_sits_in(marts):
