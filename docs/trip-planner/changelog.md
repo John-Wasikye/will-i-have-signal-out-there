@@ -10,6 +10,13 @@ This file records two things: changes to the documents, and, once code exists, c
 
 ## Documents
 
+### Dec 16, 2026: Snowflake refreshed every night (C15 part 2)
+
+- Snowflake objects are now in Terraform (`modules/snowflake`, live only): the read-only AWS role, `SIGNAL_WH`, `SIGNAL_LIVE` with `LAKE` and `MARTS`, the external volume, the Glue catalog integration, the Iceberg tables, the refresh role and the box's service user. The Snowflake provider is pinned to exactly 2.24.0, because its Iceberg table resource is a preview.
+- Terraform plans on pull requests sign in to Snowflake as a read-only user. The AWS plan role may read that user's key and no other parameter value. Applies sign in as a separate user, only after the live environment's approval.
+- The nightly task `refresh_snowflake` runs after the last lake write, refreshes the `LAKE` tables, and checks that Snowflake counts the same rows as the lake. A difference files an incident and emails; the trail page is never held back.
+- The parameter list can mark a parameter as live only. `platform/snowflake/bootstrap.sql` holds the one-time setup that needs `ACCOUNTADMIN`.
+
 ### Dec 16, 2026: Snowflake reads the lake and refreshes (OQ-4)
 
 - OQ-4 is answered and closed. On a Snowflake Standard trial in AWS us-east-1, a Glue Iceberg REST catalog integration and a read-only external volume let Snowflake read `orbit_changed_satellite` from the lake. Its counts matched the lake on Dec 15 (273,663 rows). After the Dec 16 nightly run, one `ALTER ICEBERG TABLE ... REFRESH` showed the new night (10,951 rows) and the lake's new total (284,614). The check used 0.0957 credits, 0.0701 of them on the default warehouse, where Snowsight runs its own queries.

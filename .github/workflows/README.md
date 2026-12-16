@@ -43,6 +43,8 @@ The repository is public, so anyone can read the workflow logs and job summaries
 | `TF_STATE_KMS_KEY_ARN` | Bootstrap output `state_kms_key_arn` |
 | `TF_PLAN_ROLE_ARN_DEV`, `TF_PLAN_ROLE_ARN_LIVE` | Output `terraform_plan_role_arn` of each environment |
 | `ALERT_EMAILS_DEV`, `ALERT_EMAILS_LIVE` | The alert addresses as a JSON list, for example `["me@example.com"]`. Optional: without them, nothing is emailed. Terraform also marks them sensitive, so plans show only how many there are. |
+| `SNOWFLAKE_ORGANIZATION_NAME`, `SNOWFLAKE_ACCOUNT_NAME` | The live Snowflake account's organization and account names (C15). Only the live plan and apply sign in to Snowflake. |
+| `SNOWFLAKE_IAM_USER_ARN` | The AWS IAM user Snowflake uses for the account, from `DESC EXTERNAL VOLUME` (`STORAGE_AWS_IAM_USER_ARN`). The live Snowflake role trusts only it. |
 
 ### Repository variables (Settings, Secrets and variables, Actions, Variables)
 
