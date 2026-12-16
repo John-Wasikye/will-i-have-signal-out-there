@@ -10,6 +10,11 @@ This file records two things: changes to the documents, and, once code exists, c
 
 ## Documents
 
+### Dec 16, 2026: Snowflake reads the lake and refreshes (OQ-4)
+
+- OQ-4 is answered and closed. On a Snowflake Standard trial in AWS us-east-1, a Glue Iceberg REST catalog integration and a read-only external volume let Snowflake read `orbit_changed_satellite` from the lake. Its counts matched the lake on Dec 15 (273,663 rows). After the Dec 16 nightly run, one `ALTER ICEBERG TABLE ... REFRESH` showed the new night (10,951 rows) and the lake's new total (284,614). The check used 0.0957 credits, 0.0701 of them on the default warehouse, where Snowsight runs its own queries.
+- The C15 section of the design doc records the result. The objects for the check were made by hand; C15 part 2 replaces them with Terraform and a nightly refresh step.
+
 ### Dec 15, 2026: a point shows its oldest FCC release
 
 - `int_trail_point_coverage` took `max(fcc_release)` as text, so J25 (June 2025) sorted above D25 (December 2025). A point covered by two technologies now shows the oldest of their releases, ordered by year and then month, because its coverage is only as current as that file. This matches the trail API's `coverage_sources`, which already reports the oldest. All live files are J26, so the published data does not change today.

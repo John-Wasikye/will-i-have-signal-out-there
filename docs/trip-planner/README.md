@@ -103,7 +103,7 @@ This is the order the parts depend on each other. It has no dates. The documents
 | AWS account, in us-east-1 for dev and live | Everything | Platform | Region chosen by John (OQ-42, ADR 0034) |
 | GitHub, with a public repository | Code, CI and the public site | Platform | Needed from the first commit |
 | Databricks Free Edition | Training the confidence model | B | Upload is untested (OQ-3) |
-| Snowflake trial | Warehouse and metrics | B | Connection untested (OQ-4) |
+| Snowflake trial | Warehouse and metrics | B | Connection and refresh work (OQ-4, Dec 16, 2026) |
 | Model API account, with a $10 monthly spend limit set before the first call | Assistant and LLM judge | B | Anthropic API, cheapest Claude model (ADR 0034) |
 | Public data sources (CelesTrak, NPS, FCC, Copernicus, Ookla, OpenCelliD, U.S. Census TIGER/Line) | Inputs | A and B | No key is recorded. Confirm in the first-run checks |
 
