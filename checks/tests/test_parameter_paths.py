@@ -16,6 +16,7 @@ from parameter_paths import (
     main,
     missing_in_aws,
     normalise,
+    parameters_for,
     rule_problems,
 )
 
@@ -179,6 +180,40 @@ def test_a_parameter_that_exists_is_not_reported_and_only_names_are_asked_for():
             "Values": ["/portfolio/dev/platform/airflow-db-password"],
         }
     ]
+
+
+LIVE_ONLY_LIST = (
+    "parameters:\n"
+    "  - path: /portfolio/<env>/platform/airflow-db-password\n"
+    "    used_by: run.sh\n"
+    "    description: Both environments.\n"
+    "  - path: /portfolio/<env>/signal/snowflake-box-key\n"
+    "    used_by: run.sh\n"
+    "    description: Live only.\n"
+    "    environments: [live]\n"
+    "prefixes: []\n"
+)
+
+
+def test_a_parameter_listed_for_live_only_is_not_expected_in_dev(tmp_path):
+    _write_repo(tmp_path, "echo nothing\n", LIVE_ONLY_LIST)
+
+    assert parameters_for(tmp_path, "dev") == ["/portfolio/<env>/platform/airflow-db-password"]
+    assert parameters_for(tmp_path, "live") == [
+        "/portfolio/<env>/platform/airflow-db-password",
+        "/portfolio/<env>/signal/snowflake-box-key",
+    ]
+
+
+def test_an_unknown_environment_in_the_list_is_reported(tmp_path):
+    listed = LIVE_ONLY_LIST.replace("[live]", "[staging]")
+    code = (
+        'a="/portfolio/dev/platform/airflow-db-password"\n'
+        'b="/portfolio/live/signal/snowflake-box-key"\n'
+    )
+    _write_repo(tmp_path, code, listed)
+
+    assert any("snowflake-box-key" in p and "staging" in p for p in check_repository(tmp_path))
 
 
 def test_the_aws_check_refuses_an_unknown_environment():

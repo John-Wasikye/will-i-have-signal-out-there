@@ -2,9 +2,16 @@ data "aws_partition" "current" {}
 
 data "aws_caller_identity" "current" {}
 
+data "aws_region" "current" {}
+
 locals {
   partition  = data.aws_partition.current.partition
   account_id = data.aws_caller_identity.current.account_id
+
+  plan_readable_parameter_arns = [
+    for name in var.plan_readable_parameters :
+    "arn:${local.partition}:ssm:${data.aws_region.current.name}:${local.account_id}:parameter${name}"
+  ]
 
   github_host = "token.actions.githubusercontent.com"
   # The account has one provider, owned by the NFL project's Terraform. Building its ARN lets
@@ -141,12 +148,31 @@ data "aws_iam_policy_document" "plan_limits" {
     not_resources = [local.own_state_path]
   }
 
+  # A provider that must sign in to plan (Snowflake) reads its read-only key here, and only it.
+  dynamic "statement" {
+    for_each = length(local.plan_readable_parameter_arns) > 0 ? [1] : []
+    content {
+      sid       = "ReadListedParameters"
+      effect    = "Allow"
+      actions   = ["ssm:GetParameter"]
+      resources = local.plan_readable_parameter_arns
+    }
+  }
+
+  dynamic "statement" {
+    for_each = length(local.plan_readable_parameter_arns) > 0 ? [1] : []
+    content {
+      sid           = "NoOtherParameterValues"
+      effect        = "Deny"
+      actions       = ["ssm:GetParameter", "ssm:GetParameters"]
+      not_resources = local.plan_readable_parameter_arns
+    }
+  }
+
   statement {
     sid    = "NoDataRecords"
     effect = "Deny"
-    actions = [
-      "ssm:GetParameter",
-      "ssm:GetParameters",
+    actions = concat(length(local.plan_readable_parameter_arns) > 0 ? [] : ["ssm:GetParameter", "ssm:GetParameters"], [
       "ssm:GetParametersByPath",
       "ssm:GetParameterHistory",
       "secretsmanager:GetSecretValue",
@@ -158,7 +184,7 @@ data "aws_iam_policy_document" "plan_limits" {
       "logs:FilterLogEvents",
       "logs:StartQuery",
       "logs:GetQueryResults",
-    ]
+    ])
     resources = ["*"]
   }
 }

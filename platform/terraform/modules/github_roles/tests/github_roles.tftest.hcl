@@ -86,6 +86,60 @@ run "plan_role_reads_only_its_own_state" {
   }
 }
 
+run "plan_role_reads_no_parameter_by_default" {
+  command = plan
+
+  assert {
+    condition = anytrue([for statement in jsondecode(aws_iam_role_policy.plan_limits.policy).Statement :
+      statement.Effect == "Deny" && contains(flatten([statement.Action]), "ssm:GetParameter") && try(statement.Resource == "*", false)
+    ])
+    error_message = "Without listed parameters, the plan role must be refused every parameter value."
+  }
+}
+
+run "plan_role_reads_only_the_listed_parameters" {
+  command = plan
+
+  variables {
+    plan_readable_parameters = ["/portfolio/dev/signal/snowflake-terraform-plan-key"]
+  }
+
+  assert {
+    condition = anytrue([for statement in jsondecode(aws_iam_role_policy.plan_limits.policy).Statement :
+      statement.Effect == "Allow"
+      && toset(flatten([statement.Action])) == toset(["ssm:GetParameter"])
+      && toset(flatten([statement.Resource])) == toset(["arn:aws:ssm:us-east-1:123456789012:parameter/portfolio/dev/signal/snowflake-terraform-plan-key"])
+    ])
+    error_message = "The plan role must be allowed GetParameter on the listed parameter, and nothing else."
+  }
+
+  assert {
+    condition = anytrue([for statement in jsondecode(aws_iam_role_policy.plan_limits.policy).Statement :
+      statement.Effect == "Deny" && contains(flatten([statement.Action]), "ssm:GetParameter")
+      && toset(flatten([try(statement.NotResource, [])])) == toset(["arn:aws:ssm:us-east-1:123456789012:parameter/portfolio/dev/signal/snowflake-terraform-plan-key"])
+    ])
+    error_message = "Every other parameter value must stay refused."
+  }
+
+  assert {
+    condition = anytrue([for statement in jsondecode(aws_iam_role_policy.plan_limits.policy).Statement :
+      statement.Effect == "Deny" && contains(flatten([statement.Action]), "ssm:GetParametersByPath")
+      && contains(flatten([statement.Action]), "ssm:GetParameterHistory") && try(statement.Resource == "*", false)
+    ])
+    error_message = "Reading parameters by folder or by history must stay refused everywhere."
+  }
+}
+
+run "rejects_a_readable_parameter_of_another_environment" {
+  command = plan
+
+  variables {
+    plan_readable_parameters = ["/portfolio/live/signal/snowflake-terraform-plan-key"]
+  }
+
+  expect_failures = [var.plan_readable_parameters]
+}
+
 # --- Apply role -----------------------------------------------------------------------------
 
 run "apply_role_is_used_only_by_the_approved_environment" {
