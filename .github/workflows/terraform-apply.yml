@@ -51,14 +51,29 @@ jobs:
           region: ${{ vars.AWS_REGION }}
 
       # The plan is saved and applied as it is, so nothing changes between the two.
+      # Live has Snowflake (C15): the apply signs in as the Snowflake apply user. Its key is read
+      # only here, after the environment's approval, and stays inside this step.
       - name: Plan and apply
         working-directory: platform/terraform/envs/${{ inputs.env }}
         env:
+          ENV: ${{ inputs.env }}
           TF_VAR_region: ${{ vars.AWS_REGION }}
           TF_VAR_lambda_zip_sha256: ${{ steps.init.outputs.lambda-zip-sha256 }}
           TF_VAR_box_ami_id: ${{ vars[format('BOX_AMI_ID_{0}', inputs.suffix)] }}
           TF_VAR_box_subnet_id: ${{ vars[format('BOX_SUBNET_ID_{0}', inputs.suffix)] }}
           TF_VAR_alert_emails: ${{ secrets[format('ALERT_EMAILS_{0}', inputs.suffix)] || '[]' }}
+          TF_VAR_snowflake_iam_user_arn: ${{ secrets.SNOWFLAKE_IAM_USER_ARN }}
+          SNOWFLAKE_ORGANIZATION_NAME: ${{ secrets.SNOWFLAKE_ORGANIZATION_NAME }}
+          SNOWFLAKE_ACCOUNT_NAME: ${{ secrets.SNOWFLAKE_ACCOUNT_NAME }}
+          SNOWFLAKE_USER: SIGNAL_TERRAFORM_APPLY
+          SNOWFLAKE_ROLE: SIGNAL_TERRAFORM_APPLY
+          SNOWFLAKE_AUTHENTICATOR: SNOWFLAKE_JWT
         run: |
+          if [ "${ENV}" = live ]; then
+            key="$(aws ssm get-parameter --name /portfolio/live/signal/snowflake-terraform-apply-key \
+              --with-decryption --query Parameter.Value --output text)"
+            while IFS= read -r line; do echo "::add-mask::${line}"; done <<< "${key}"
+            export SNOWFLAKE_PRIVATE_KEY="${key}"
+          fi
           terraform plan -input=false -no-color -out=tfplan
           terraform apply -input=false -no-color tfplan
