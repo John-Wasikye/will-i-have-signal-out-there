@@ -22,6 +22,9 @@ The orbit stream (C14) runs last too: ``publish_orbit_updates`` writes the night
 to Kafka, then ``find_changed_satellites`` reads them with an availableNow streaming job. Both wait
 for a good publish, so they never delay the page.
 
+Snowflake (C15) refreshes last, after every task that writes the lake, and checks its counts
+against the lake's. Live only; in dev the step does nothing.
+
 The DAG only wires tasks together. The logic lives in pipelines/signal/signal_nightly.py.
 """
 
@@ -36,6 +39,7 @@ import alerts
 import orbit_stream
 import sample_flow
 import signal_nightly
+import snowflake_refresh
 import trail_publish
 from airflow.sdk import dag, task
 from dbt_runner import run_dbt
@@ -390,6 +394,17 @@ def signal_phase_a_nightly():
         finally:
             spark.stop()
 
+    @task
+    def refresh_snowflake() -> dict:
+        """Refresh Snowflake's LAKE tables and check their counts against the lake (C15)."""
+        return snowflake_refresh.run_refresh(
+            os.environ["PLATFORM_ENV"],
+            connect=snowflake_refresh.connect_with_key,
+            ssm=aws_client("ssm"),
+            glue=aws_client("glue"),
+            s3=aws_client("s3"),
+        )
+
     manifest = pull_orbits()
     checked = check_orbit_schema(manifest)
     loaded = load_orbits(manifest)
@@ -404,8 +419,10 @@ def signal_phase_a_nightly():
     windows = compute_windows()
     [selected, horizons] >> windows
     published = [windows, coverage, reports] >> build_marts() >> publish_marts()
-    published >> [load_ookla(), load_towers()]
-    published >> publish_orbit_updates() >> find_changed_satellites()
+    loaded_quarterly = [load_ookla(), load_towers()]
+    published >> loaded_quarterly
+    changed = published >> publish_orbit_updates() >> find_changed_satellites()
+    [changed, *loaded_quarterly] >> refresh_snowflake()
 
 
 signal_phase_a_nightly()
