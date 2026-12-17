@@ -267,6 +267,11 @@ run "plan_role_can_see_but_change_nothing" {
     ])
     error_message = "The plan role may only see objects: USAGE, MONITOR or REFERENCES, never ownership or a write."
   }
+
+  assert {
+    condition     = toset(snowflake_grant_privileges_to_account_role.plan["warehouse"].privileges) == toset(["MONITOR", "USAGE"])
+    error_message = "The plan role needs MONITOR and USAGE on the warehouse: the provider reads its settings with SHOW PARAMETERS IN WAREHOUSE, which needs USAGE."
+  }
 }
 
 # --- Inputs ---------------------------------------------------------------------------------

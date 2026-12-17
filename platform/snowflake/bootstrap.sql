@@ -32,9 +32,12 @@ GRANT MONITOR ROLE ON ACCOUNT TO ROLE SIGNAL_TERRAFORM_PLAN;
 GRANT ROLE SIGNAL_TERRAFORM_PLAN TO ROLE ACCOUNTADMIN;
 
 -- 4. SIGNAL_WH was made by hand for the OQ-4 check. Terraform takes it over, so the apply role
---    owns it and the plan role may see it.
+--    owns it and the plan role may see it. The plan role also needs USAGE: the provider reads a
+--    warehouse with SHOW PARAMETERS IN WAREHOUSE, which MONITOR does not allow. It still reads
+--    no table data (REFERENCES only), and the resource monitor caps any spend.
 GRANT OWNERSHIP ON WAREHOUSE SIGNAL_WH TO ROLE SIGNAL_TERRAFORM_APPLY COPY CURRENT GRANTS;
 GRANT MONITOR ON WAREHOUSE SIGNAL_WH TO ROLE SIGNAL_TERRAFORM_PLAN;
+GRANT USAGE ON WAREHOUSE SIGNAL_WH TO ROLE SIGNAL_TERRAFORM_PLAN;
 
 -- 5. The two Terraform users. Service users have no password; they sign in with a key pair.
 CREATE USER IF NOT EXISTS SIGNAL_TERRAFORM_APPLY

@@ -274,7 +274,9 @@ resource "snowflake_grant_privileges_to_account_role" "refresh" {
 resource "snowflake_grant_privileges_to_account_role" "plan" {
   for_each = merge(
     {
-      warehouse           = { type = "WAREHOUSE", name = snowflake_warehouse.this.name, privileges = ["MONITOR"] }
+      # USAGE because the provider reads a warehouse with SHOW PARAMETERS IN WAREHOUSE, which
+      # MONITOR does not allow. The role still reads no table data (REFERENCES only).
+      warehouse           = { type = "WAREHOUSE", name = snowflake_warehouse.this.name, privileges = ["MONITOR", "USAGE"] }
       database            = { type = "DATABASE", name = snowflake_database.this.name, privileges = ["USAGE"] }
       external_volume     = { type = "EXTERNAL VOLUME", name = snowflake_external_volume.lake.name, privileges = ["USAGE"] }
       catalog_integration = { type = "INTEGRATION", name = snowflake_catalog_integration_iceberg_rest.glue.name, privileges = ["USAGE"] }
