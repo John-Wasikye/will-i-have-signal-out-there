@@ -241,10 +241,10 @@ run "refresh_role_owns_the_lake_tables_and_uses_only_what_it_needs" {
   assert {
     condition = alltrue([for name, grant in snowflake_grant_ownership.lake_table :
       grant.account_role_name == "SIGNAL_LIVE_REFRESH"
-      && grant.on[0].object_type == "TABLE"
+      && grant.on[0].object_type == "ICEBERG TABLE"
       && grant.on[0].object_name == "SIGNAL_LIVE.LAKE.${upper(name)}"
     ]) && length(snowflake_grant_ownership.lake_table) == 2
-    error_message = "REFRESH needs ownership, so the refresh role must own each lake table."
+    error_message = "REFRESH needs ownership, so the refresh role must own each lake table, granted ON ICEBERG TABLE: SHOW GRANTS reports these tables as ICEBERG_TABLE, and the provider only finds a grant of the same type."
   }
 
   assert {

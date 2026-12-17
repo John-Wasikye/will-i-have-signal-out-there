@@ -10,6 +10,11 @@ This file records two things: changes to the documents, and, once code exists, c
 
 ## Documents
 
+### Dec 17, 2026: first live apply of the Snowflake objects (C15 part 2)
+
+- The first live apply needed three fixes. Snowflake was refused the new AWS role about 2 seconds after AWS created it, and a re-run minutes later got past that step. The Terraform apply user now has `SIGNAL_WH` as its default warehouse, because creating an Iceberg table reads its metadata on a warehouse. The refresh role's ownership of each lake table is now granted `ON ICEBERG TABLE`: Snowflake accepted `ON TABLE`, but reports the grant as `ICEBERG_TABLE`, so the provider could not find it again.
+- The Terraform plan user also needs `USAGE` on `SIGNAL_WH`, because the provider reads a warehouse's settings with `SHOW PARAMETERS IN WAREHOUSE`. It still reads no table data. `SIGNAL_WH` stays a standard Gen2 warehouse; Terraform now says so.
+
 ### Dec 16, 2026: Snowflake refreshed every night (C15 part 2)
 
 - Snowflake objects are now in Terraform (`modules/snowflake`, live only): the read-only AWS role, `SIGNAL_WH`, `SIGNAL_LIVE` with `LAKE` and `MARTS`, the external volume, the Glue catalog integration, the Iceberg tables, the refresh role and the box's service user. The Snowflake provider is pinned to exactly 2.24.0, because its Iceberg table resource is a preview.
