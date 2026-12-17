@@ -223,7 +223,9 @@ resource "snowflake_grant_account_role" "refresh_to_box" {
   user_name = snowflake_service_user.box.name
 }
 
-# ALTER ICEBERG TABLE ... REFRESH needs ownership of the table.
+# ALTER ICEBERG TABLE ... REFRESH needs ownership of the table. The type must be ICEBERG TABLE:
+# Snowflake accepts ON TABLE too, but SHOW GRANTS reports the grant as ICEBERG_TABLE, and the
+# provider then cannot find a TABLE grant and drops it from state.
 resource "snowflake_grant_ownership" "lake_table" {
   for_each = snowflake_iceberg_table_from_rest.lake
 
@@ -231,7 +233,7 @@ resource "snowflake_grant_ownership" "lake_table" {
   outbound_privileges = "COPY"
 
   on {
-    object_type = "TABLE"
+    object_type = "ICEBERG TABLE"
     object_name = "${local.database}.LAKE.${each.value.name}"
   }
 }
