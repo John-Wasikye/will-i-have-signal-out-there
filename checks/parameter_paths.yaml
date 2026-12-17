@@ -3,7 +3,8 @@
 # checks/parameter_paths.py fails if the code uses a path that is not here, or if a path here
 # is used nowhere. Values never go in this file: they are set by hand in Parameter Store.
 
-# Single parameters. The pull request plan checks that each one exists in dev and live.
+# Single parameters. The pull request plan checks that each one exists in dev and live, or only
+# in the environments an entry lists under environments.
 parameters:
   - path: /portfolio/<env>/platform/airflow-db-password
     used_by: platform/box/install.sh
@@ -15,6 +16,14 @@ parameters:
     description: >-
       SecureString HMAC key of the report function (ADR 0025). The counters table stores only
       HMAC-SHA256 of each visitor ID with this key. At least 32 random bytes, written as text.
+  # Snowflake (C15) is live only. A PKCS#8 RSA private key without a passphrase, SecureString;
+  # its public key is set on the matching Snowflake user.
+  - path: /portfolio/<env>/signal/snowflake-terraform-plan-key
+    used_by: platform/terraform/envs/live/main.tf
+    environments: [live]
+    description: >-
+      Key of the read-only Snowflake user SIGNAL_TERRAFORM_PLAN. The only parameter value the
+      pull request plan role may read.
 
 # Folders that Airflow reads its settings from. Airflow looks up <prefix>/<id> when it needs
 # one, so a folder can be empty, and its existence is not checked.

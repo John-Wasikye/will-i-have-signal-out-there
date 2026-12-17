@@ -99,6 +99,23 @@ def load_list(root: Path) -> tuple[list[str], list[str]]:
     return parameters, prefixes
 
 
+def _listed_parameters(root: Path) -> list[dict]:
+    document = yaml.safe_load((root / LIST_FILE).read_text(encoding="utf-8")) or {}
+    return document.get("parameters") or []
+
+
+def parameters_for(root: Path, env: str) -> list[str]:
+    """Return the listed parameters that must exist in ``env``.
+
+    An entry with ``environments`` exists only there (Snowflake is live only); others exist in both.
+    """
+    return [
+        entry["path"]
+        for entry in _listed_parameters(root)
+        if env in entry.get("environments", ENVIRONMENTS)
+    ]
+
+
 def check_repository(root: Path) -> list[str]:
     """Return every problem with the listed paths and the paths in the code."""
     parameters, prefixes = load_list(root)
@@ -106,6 +123,12 @@ def check_repository(root: Path) -> list[str]:
     used = find_paths(root)
 
     problems = [problem for path in sorted(listed) for problem in rule_problems(path)]
+    problems += [
+        f"{entry['path']}: unknown environment {env!r}, use dev or live"
+        for entry in _listed_parameters(root)
+        for env in entry.get("environments", [])
+        if env not in ENVIRONMENTS
+    ]
     problems += [
         f"{path}: used in {', '.join(sorted(files))} but not listed in {LIST_FILE.as_posix()}"
         for path, files in sorted(used.items())
@@ -151,7 +174,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if arguments.check_aws:
         import boto3  # Only the AWS check needs boto3.
 
-        parameters, _ = load_list(arguments.root)
+        parameters = parameters_for(arguments.root, arguments.env)
         problems += [
             f"{name}: listed but does not exist in {arguments.env}"
             for name in missing_in_aws(boto3.client("ssm"), parameters, arguments.env)

@@ -57,3 +57,13 @@ variable "protected_arns" {
     error_message = "Each protected ARN must name its service; IAM refuses a wildcard service (arn:aws:*:...)."
   }
 }
+variable "plan_readable_parameters" {
+  description = "Parameter names whose values the plan role may read, for a provider that must sign in to plan (the read-only Snowflake plan user's key). Every other value stays refused."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = alltrue([for name in var.plan_readable_parameters : startswith(name, "/portfolio/${var.env}/")])
+    error_message = "A plan role may read only its own environment's parameters (/portfolio/<env>/...)."
+  }
+}

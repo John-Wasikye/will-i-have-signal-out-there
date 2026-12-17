@@ -146,6 +146,9 @@ module "github_roles" {
 
   # The NFL project (nfl-player-performance) runs in the same AWS account. Its resources are
   # named nfl-* or jw-nfl-*, apart from its two GitHub roles and its CloudFront distribution.
+  # The plan signs in to Snowflake as a read-only user (C15); its key is the one value it may read.
+  plan_readable_parameters = ["/portfolio/live/signal/snowflake-terraform-plan-key"]
+
   protected_names = ["nfl-"]
   protected_arns = [
     "arn:aws:iam::*:role/github-plan",
