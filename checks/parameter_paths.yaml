@@ -16,14 +16,31 @@ parameters:
     description: >-
       SecureString HMAC key of the report function (ADR 0025). The counters table stores only
       HMAC-SHA256 of each visitor ID with this key. At least 32 random bytes, written as text.
-  # Snowflake (C15) is live only. A PKCS#8 RSA private key without a passphrase, SecureString;
-  # its public key is set on the matching Snowflake user.
+  # Snowflake (C15) is live only. Each value is a PKCS#8 RSA private key without a passphrase,
+  # SecureString; its public key is set on the matching Snowflake user.
   - path: /portfolio/<env>/signal/snowflake-terraform-plan-key
-    used_by: platform/terraform/envs/live/main.tf
+    used_by: .github/workflows/terraform.yml, platform/terraform/envs/live/main.tf
     environments: [live]
     description: >-
       Key of the read-only Snowflake user SIGNAL_TERRAFORM_PLAN. The only parameter value the
       pull request plan role may read.
+  - path: /portfolio/<env>/signal/snowflake-terraform-apply-key
+    used_by: .github/workflows/terraform-apply.yml
+    environments: [live]
+    description: >-
+      Key of the Snowflake user SIGNAL_TERRAFORM_APPLY, read only by the apply job after the live
+      environment's approval.
+  - path: /portfolio/<env>/signal/snowflake-box-key
+    used_by: pipelines/signal/snowflake_refresh.py
+    environments: [live]
+    description: >-
+      Key of the Snowflake service user SIGNAL_LIVE_BOX, which the nightly refresh_snowflake
+      step signs in as.
+  - path: /portfolio/<env>/signal/snowflake-account
+    used_by: pipelines/signal/snowflake_refresh.py
+    environments: [live]
+    description: >-
+      Snowflake account identifier as organization-account (String), for the box's sign-in.
 
 # Folders that Airflow reads its settings from. Airflow looks up <prefix>/<id> when it needs
 # one, so a folder can be empty, and its existence is not checked.

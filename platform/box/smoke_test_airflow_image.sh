@@ -39,6 +39,9 @@ assert found == ['platform/dags/platform_skeleton_dag.py', 'signal/dags/signal_p
 echo "The signal pipeline modules import"
 in_image python -c "import contract_diff, dtc_selector, lake_write, orbit_ingest, raw_store, trail_loader"
 
+echo "The Snowflake refresh (C15) and its connector import"
+in_image python -c "import snowflake.connector, snowflake_refresh"
+
 echo "The signal pipelines' contracts are in the image"
 # shellcheck disable=SC2016  # The variable is set in the image, so it expands there, not here.
 in_image bash -c 'for table in celestrak_gp nps_trails trail_point dtc_satellite dtc_disagreement; do test -f "${SIGNAL_CONTRACTS_DIR}/${table}.yaml"; done'

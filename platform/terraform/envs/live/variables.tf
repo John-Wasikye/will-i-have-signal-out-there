@@ -61,3 +61,9 @@ variable "lambda_zip_sha256" {
   description = "Base64 SHA-256 of the files inside the API package. The build script prints it."
   type        = string
 }
+
+variable "snowflake_iam_user_arn" {
+  description = "The AWS IAM user Snowflake uses for this account (C15). Set from the SNOWFLAKE_IAM_USER_ARN secret."
+  type        = string
+  sensitive   = true
+}

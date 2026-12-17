@@ -118,3 +118,12 @@ def test_the_fcc_coverage_loader_gets_h3_everywhere_it_runs():
 
     smoke = SMOKE_TEST.read_text(encoding="utf-8")
     assert re.search(r"import [^\n]*\bh3\b", smoke), "the image smoke test does not import h3"
+
+
+def test_the_snowflake_refresh_gets_the_connector_airflow_pins():
+    """C15's refresh signs in with the Snowflake connector. Airflow 3.3.2's constraint file pins
+    4.7.3, so the image pins the same and the smoke test imports it with the refresh module."""
+    assert _pin(REQUIREMENTS, "snowflake-connector-python") == "4.7.3"
+    smoke = SMOKE_TEST.read_text(encoding="utf-8")
+    assert "snowflake.connector" in smoke
+    assert "snowflake_refresh" in smoke

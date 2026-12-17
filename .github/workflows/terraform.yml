@@ -84,6 +84,8 @@ jobs:
       # The plan role can write nothing, so the plan takes no state lock. The alert addresses
       # are sensitive in Terraform, so this public log shows only how many there are. GitHub
       # hides secrets in the log but not in the job summary, so the plan text is masked there.
+      # Live has Snowflake (C15): the plan signs in as the read-only Snowflake plan user, whose
+      # key is the one parameter value the plan role may read. The key stays inside this step.
       - name: Plan
         working-directory: platform/terraform/envs/${{ matrix.env }}
         env:
@@ -93,7 +95,19 @@ jobs:
           TF_VAR_box_ami_id: ${{ vars[format('BOX_AMI_ID_{0}', matrix.suffix)] }}
           TF_VAR_box_subnet_id: ${{ vars[format('BOX_SUBNET_ID_{0}', matrix.suffix)] }}
           TF_VAR_alert_emails: ${{ secrets[format('ALERT_EMAILS_{0}', matrix.suffix)] || '[]' }}
+          TF_VAR_snowflake_iam_user_arn: ${{ secrets.SNOWFLAKE_IAM_USER_ARN }}
+          SNOWFLAKE_ORGANIZATION_NAME: ${{ secrets.SNOWFLAKE_ORGANIZATION_NAME }}
+          SNOWFLAKE_ACCOUNT_NAME: ${{ secrets.SNOWFLAKE_ACCOUNT_NAME }}
+          SNOWFLAKE_USER: SIGNAL_TERRAFORM_PLAN
+          SNOWFLAKE_ROLE: SIGNAL_TERRAFORM_PLAN
+          SNOWFLAKE_AUTHENTICATOR: SNOWFLAKE_JWT
         run: |
+          if [ "${ENV}" = live ]; then
+            key="$(aws ssm get-parameter --name /portfolio/live/signal/snowflake-terraform-plan-key \
+              --with-decryption --query Parameter.Value --output text)"
+            while IFS= read -r line; do echo "::add-mask::${line}"; done <<< "${key}"
+            export SNOWFLAKE_PRIVATE_KEY="${key}"
+          fi
           terraform plan -input=false -lock=false -no-color | tee plan.txt
           {
             echo "### Terraform plan for ${ENV}"

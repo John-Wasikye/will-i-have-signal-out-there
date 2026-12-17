@@ -56,6 +56,7 @@ def test_every_step_is_a_task(signal_dag):
         "load_towers",
         "publish_orbit_updates",
         "find_changed_satellites",
+        "refresh_snowflake",
     }
 
 
@@ -115,7 +116,7 @@ def test_the_ookla_load_runs_last_after_a_good_publish(signal_dag):
     task = signal_dag.get_task("load_ookla")
     assert task.upstream_task_ids == {"publish_marts"}
     assert task.trigger_rule == "all_success"
-    assert task.downstream_task_ids == set()
+    assert task.downstream_task_ids == {"refresh_snowflake"}
 
 
 def test_the_tower_load_runs_last_after_a_good_publish(signal_dag):
@@ -123,7 +124,7 @@ def test_the_tower_load_runs_last_after_a_good_publish(signal_dag):
     task = signal_dag.get_task("load_towers")
     assert task.upstream_task_ids == {"publish_marts"}
     assert task.trigger_rule == "all_success"
-    assert task.downstream_task_ids == set()
+    assert task.downstream_task_ids == {"refresh_snowflake"}
 
 
 def test_the_orbit_updates_are_published_after_a_good_publish_and_never_delay_the_page(signal_dag):
@@ -137,6 +138,18 @@ def test_the_orbit_updates_are_published_after_a_good_publish_and_never_delay_th
 def test_the_changed_satellites_are_found_after_the_updates_are_published(signal_dag):
     task = signal_dag.get_task("find_changed_satellites")
     assert task.upstream_task_ids == {"publish_orbit_updates"}
+    assert task.trigger_rule == "all_success"
+    assert task.downstream_task_ids == {"refresh_snowflake"}
+
+
+def test_snowflake_is_refreshed_last_after_every_lake_write(signal_dag):
+    """Snowflake (C15) sees one whole night: it refreshes after the last task that writes the lake.
+
+    The trail page was published before, so a Snowflake failure never holds it back. It waits for
+    success (the default rule), so a failed lake write leaves Snowflake on the night before.
+    """
+    task = signal_dag.get_task("refresh_snowflake")
+    assert task.upstream_task_ids == {"find_changed_satellites", "load_ookla", "load_towers"}
     assert task.trigger_rule == "all_success"
     assert task.downstream_task_ids == set()
 

@@ -9,3 +9,5 @@ numpy==2.4.6
 sgp4==2.27
 # h3 (the FCC coverage cells, C6).
 h3==4.5.1
+# The Snowflake connector (C15 refresh), written with the version the constraint file pins.
+snowflake-connector-python==4.7.3

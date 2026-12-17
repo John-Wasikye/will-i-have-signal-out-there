@@ -167,6 +167,51 @@ def test_alert_addresses_come_from_secrets_not_variables(terraform, terraform_ap
         assert "vars[format('ALERT_EMAILS_" not in text
 
 
+def _step_running(job: dict, command: str) -> dict:
+    return next(step for step in job["steps"] if command in step.get("run", ""))
+
+
+def test_the_live_plan_signs_in_to_snowflake_with_the_read_only_key(terraform):
+    step = _step_running(terraform["jobs"]["plan"], "terraform plan")
+    assert "/portfolio/live/signal/snowflake-terraform-plan-key" in step["run"]
+    assert "snowflake-terraform-apply-key" not in yaml.safe_dump(terraform)
+    assert step["env"]["SNOWFLAKE_USER"] == "SIGNAL_TERRAFORM_PLAN"
+    assert step["env"]["SNOWFLAKE_ROLE"] == "SIGNAL_TERRAFORM_PLAN"
+    assert '"${ENV}" = live' in step["run"]
+
+
+def test_the_live_apply_signs_in_to_snowflake_with_the_apply_key(terraform_apply):
+    step = _step_running(terraform_apply["jobs"]["apply"], "terraform apply")
+    assert "/portfolio/live/signal/snowflake-terraform-apply-key" in step["run"]
+    assert step["env"]["SNOWFLAKE_USER"] == "SIGNAL_TERRAFORM_APPLY"
+    assert step["env"]["SNOWFLAKE_ROLE"] == "SIGNAL_TERRAFORM_APPLY"
+    assert '"${ENV}" = live' in step["run"]
+
+
+@pytest.mark.parametrize(
+    ("fixture", "job", "command"),
+    [("terraform", "plan", "terraform plan"), ("terraform_apply", "apply", "terraform apply")],
+)
+def test_the_snowflake_key_stays_inside_its_step_and_is_masked(request, fixture, job, command):
+    step = _step_running(request.getfixturevalue(fixture)["jobs"][job], command)
+    assert "::add-mask::" in step["run"]
+    assert "export SNOWFLAKE_PRIVATE_KEY=" in step["run"]
+    assert "GITHUB_ENV" not in step["run"]
+    assert "GITHUB_OUTPUT" not in step["run"]
+    assert step["env"]["SNOWFLAKE_AUTHENTICATOR"] == "SNOWFLAKE_JWT"
+
+
+@pytest.mark.parametrize(
+    ("fixture", "job", "command"),
+    [("terraform", "plan", "terraform plan"), ("terraform_apply", "apply", "terraform apply")],
+)
+def test_snowflake_account_names_come_from_secrets(request, fixture, job, command):
+    env = _step_running(request.getfixturevalue(fixture)["jobs"][job], command)["env"]
+    assert env["SNOWFLAKE_ORGANIZATION_NAME"] == "${{ secrets.SNOWFLAKE_ORGANIZATION_NAME }}"
+    assert env["SNOWFLAKE_ACCOUNT_NAME"] == "${{ secrets.SNOWFLAKE_ACCOUNT_NAME }}"
+    assert env["TF_VAR_snowflake_iam_user_arn"] == "${{ secrets.SNOWFLAKE_IAM_USER_ARN }}"
+
+
 def test_init_reads_the_state_for_the_right_environment(terraform_init):
     runs = _runs(terraform_init["runs"])
     assert "key=${ENV}/terraform.tfstate" in runs

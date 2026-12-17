@@ -156,3 +156,22 @@ module "github_roles" {
     "arn:aws:cloudfront::*:distribution/E1OZ5WDKRFMJ25",
   ]
 }
+
+# Snowflake reads the lake's Iceberg tables through Glue (C15, ADR 0015). Live only: dev stays
+# on DuckDB. Part 3 adds the tables its dbt models read.
+module "snowflake" {
+  source = "../../modules/snowflake"
+
+  env                    = local.env
+  lake_bucket_name       = module.storage.bucket_names["lake"]
+  glue_database_name     = module.catalog.database_name
+  lake_tables            = ["orbit_changed_satellite"]
+  snowflake_iam_user_arn = var.snowflake_iam_user_arn
+  box_public_key         = "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4rNkI9l1f7GV8JN0fE45K+w65ljIepGvZx9AhSGDKahzHCx7w8zcGF3k3GmweUXpFfvUY+cKN8oTfvQDEadp7nrwx3Td8RFkWIXAPwLZVqfO0UjiompZSd16TAT0rU2e25UlEjJ5j30UOLzyvhrcZfKykDhsxk4cMvr8hM1lT87V2kc+/rSPcBh4No4sa0gbtvZxsGFvwJ0FZ3JGBkvp8Z4P3z4TdgIysDFJXmGGVu1dD3NCzu+aChOxq3gsim3W8R2SgN1SbldIoxWs9eyC39WK0tCLMz4dJVV7K/Ci+X6ALGl/Vubn/C+4InvL56MbIAObNMcRrsjbCsoBENPLRQIDAQAB"
+}
+
+# SIGNAL_WH was made by hand for the OQ-4 check (Dec 15, 2026); Terraform takes it over.
+import {
+  to = module.snowflake.snowflake_warehouse.this
+  id = "\"SIGNAL_WH\""
+}
