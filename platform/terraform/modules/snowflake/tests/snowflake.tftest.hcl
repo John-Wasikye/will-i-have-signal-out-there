@@ -77,6 +77,11 @@ run "warehouse_is_the_smallest_and_suspends_after_a_minute" {
     condition     = snowflake_warehouse.this.auto_suspend == 60 && snowflake_warehouse.this.statement_timeout_in_seconds == 300
     error_message = "The warehouse must suspend after 60 s and stop any query after 300 s."
   }
+
+  assert {
+    condition     = snowflake_warehouse.this.warehouse_type == "STANDARD" && snowflake_warehouse.this.generation == "2"
+    error_message = "The warehouse must stay a standard Gen2 warehouse, as measured for OQ-4: left unset, the import would reset both to the account's defaults."
+  }
 }
 
 # --- Reading the lake -----------------------------------------------------------------------

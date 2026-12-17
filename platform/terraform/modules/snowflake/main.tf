@@ -112,9 +112,13 @@ resource "aws_iam_role_policy" "lake_read" {
 
 # --- Compute and places ---------------------------------------------------------------------
 
+# Type and generation are pinned to what the warehouse is today (OQ-4 was measured on it);
+# left unset, the import would reset both to the account's defaults.
 resource "snowflake_warehouse" "this" {
   name                         = "SIGNAL_WH"
   warehouse_size               = "XSMALL"
+  warehouse_type               = "STANDARD"
+  generation                   = "2"
   auto_suspend                 = 60
   auto_resume                  = "true"
   initially_suspended          = true
