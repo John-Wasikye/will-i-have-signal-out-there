@@ -3,7 +3,7 @@
 # numpy (the terrain horizon, C4) are written with the versions Airflow's 3.3.2 constraint file
 # pins, so the versions show here too.
 pyspark==3.5.10
-pyarrow==25.0.1
+pyarrow==26.0.1
 numpy==2.4.6
 # sgp4 (the satellite windows, C5) is not in the constraint file, so this pin is the only one.
 sgp4==2.27
